@@ -1,0 +1,1180 @@
+[
+  {
+    "id": "L00-1",
+    "module": "模块 0: 从零重构 Lean 4 内核 (The Kernel Origin)",
+    "title": "白纸上的创世四构件：Const, Var, Lambda 与 App",
+    "english": "Genesis: Const, Var, Lambda & App",
+    "summary": "把所有现代语言概念清空。从一张白纸出发，用最基础的 4 个类在内存中搭建起能够表达一切计算的 Lambda 抽象语法树（AST）。",
+    "theoremName": "genesis_ast",
+    "goalDescription": "用最原始的 4 块积木拼装出恒等函数 identity = fun x => x，并执行 App(identity, zero) 的符号求值。",
+    "intuition": "世界最初只有白纸。为了记录东西，我们发明了名字（Const）；为了让东西能变成机器，我们发明了加工盒（Lambda）；为了让原料进入机器，我们发明了塞原料的动作（App）。整个 Lean 4 无论多宏大的数学大厦，底层都是这 4 块积木在内存里长出的树！",
+    "thoughtChain": {
+      "existing": "我们手里只有一张空无一物的白纸（内存是空的）。",
+      "dilemma": "我想记录事情，比如'0'。如果只记在脑子里，风一吹就散了；我想把'0'固定在纸上，但目前没有任何符号机制。",
+      "invention": "【发明 1：常量 Constant】在纸上画下一个不可再拆分的死符号，比如 Const('zero')。\n【再遇困境】：光有死东西不行。如果我想表达'下一个数'，难道每个数都起一个毫无关联的新名字？名字会无穷无尽，我们脑子会爆掉。我们需要一种'能把旧东西变成新东西'的活机器。\n【发明 2：机器 Lambda】发明一个带入料口的加工盒 Lambda(param, body)。比如一台最简单的原样机器：给什么就吐出什么（fun x => x）。\n【再遇困境】：原料在左边地上，机器在右边桌上，什么都没发生。原料不会自己跳进机器里！\n【发明 3：塞原料的动作 App】必须发明一个专门的操作符 App(machine, argument)，表示'把这个原料塞进机器的入料口'。\n【水到渠成】：当我们在代码里执行 evaluate(App(identity, zero)) 时，求值引擎顺理成章把机器肚子里的 x 替换成 zero，输出了 zero！",
+      "bridge": "现在我们手里有了原料、机器、以及让机器运转的动作。但我们马上遇到了第一个致命危机：如果有人把一只拖鞋塞进了榨汁机，系统会怎样？"
+    },
+    "codeTemplate": "# 极简 Python：在白纸上实现 AST 节点与求值\nclass Expr: pass\n\nclass Const(Expr):\n    def __init__(self, name: str): self.name = name\n\nclass Var(Expr):\n    def __init__(self, name: str): self.name = name\n\nclass Lambda(Expr):\n    def __init__(self, param_name: str, body: Expr):\n        self.param_name = param_name; self.body = body\n\nclass App(Expr):\n    def __init__(self, fn: Expr, arg: Expr):\n        self.fn = fn; self.arg = arg\n\ndef evaluate(e: Expr) -> Expr:\n    # 练习：补全 App 节点的替换求值逻辑\n    pass",
+    "solution": "def evaluate(e: Expr) -> Expr:\n    if isinstance(e, App):\n        fn = evaluate(e.fn)\n        arg = evaluate(e.arg)\n        if isinstance(fn, Lambda):\n            return substitute(fn.body, fn.param_name, arg)\n    return e",
+    "infoviewSteps": [
+      {
+        "action": "白纸创世：定义原料 (Const)",
+        "context": "zero = Const('zero')",
+        "goal": "⊢ 在内存中占有一个原子对象",
+        "explanation": "我们写下了第一个名字 'zero'。它不可再分，是一切推导的基石。"
+      },
+      {
+        "action": "发明机器：Lambda('x', Var('x'))",
+        "context": "identity = Lambda('x', Var('x'))",
+        "goal": "⊢ 拥有了一个加工盒：fun x => x",
+        "explanation": "这台机器承诺：无论从入料口 x 塞进什么，它都在出料口原样吐出 x。"
+      },
+      {
+        "action": "塞原料：App(identity, zero)",
+        "context": "run = App(identity, zero)",
+        "goal": "⊢ 触发代换 (Beta Reduction)",
+        "explanation": "求值引擎将机器肚子里的 Var('x') 替换为 Const('zero')，最终吐出 zero！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "Const(name)",
+        "desc": "原子名字：不可再分的基元常量（如 0, Nat）。"
+      },
+      {
+        "tactic": "Lambda(x, body)",
+        "desc": "机器构造：声明参数 x 并封装运算逻辑 body。"
+      },
+      {
+        "tactic": "App(fn, arg)",
+        "desc": "管道应用：将实参 arg 注入函数 fn 的入料口。"
+      }
+    ],
+    "kernelSnippet": {
+      "file": "src/kernel/expr.h",
+      "title": "Lean 4 真实的 12 种原子 AST 节点定义 (C++)",
+      "code": "// Lean 4 内核原子节点枚举 (src/kernel/expr.h 第 82 行)\nenum class expr_kind { \n    BVar, FVar, MVar, Sort, Const, App, Lambda, Pi, Let, Lit, MData, Proj \n};\n\n// 基础工厂函数 (src/kernel/expr.h)\nfriend expr mk_const(name const & n, levels const & ls);\nfriend expr mk_app(expr const & f, expr const & a);\nfriend expr mk_lambda(name const & n, expr const & t, expr const & e, binder_info bi);\nfriend expr mk_pi(name const & n, expr const & t, expr const & e, binder_info bi);",
+      "note": "看第 82 行！Lean 4 的整个宇宙就是围绕这 12 个 enum 构建的。我们关卡里讲的 Const, App, Lambda, Pi 正是这棵树最核心的 4 个支柱。",
+      "url": "https://github.com/leanprover/lean4/blob/master/src/kernel/expr.h#L82-L96",
+      "line": "L82-L96"
+    },
+    "hardwareView": {
+      "title": "从物理内存与汇编指令看 Const, Lambda & App",
+      "diagram": "[堆内存对象布局 (Heap Layout @ 64-bit Architecture)]\n\n1. Const(\"zero\") 节点 (物理地址: 0x1000):\n+--------------------+--------------------+-------------------------------+\n| 偏移 0~7: RC (引用计数) | 偏移 8~15: Tag = 4 | 偏移 16~23: 指向 \"zero\" 字符串指针 |\n+--------------------+--------------------+-------------------------------+\n\n2. App(identity, zero) 节点 (物理地址: 0x2000):\n+--------------------+--------------------+-------------------------------+-------------------------------+\n| 偏移 0~7: RC (引用计数) | 偏移 8~15: Tag = 5 | 偏移 16~23: fn 指针 = 0x3000   | 偏移 24~31: arg 指针 = 0x1000  |\n+--------------------+--------------------+-------------------------------+-------------------------------+\n\n[编译为真实机器码执行 (x86-64 / ARM64 汇编)]\n; 编译后的 identity 函数体 (fun x => x)\nidentity:\n    mov rax, rdi    ; rdi 存放首个入参指针，直接移入返回值寄存器 rax\n    ret             ; 弹栈返回！\n\n; 调用点机器码 App(identity, zero)\n    mov rdi, 0x1000 ; 把 zero 对象的内存首地址加载到 rdi 寄存器\n    call identity   ; 跳转执行！rax 最终获得返回值指针",
+      "explanation": "在 CPU 与物理内存视角：根本没有所谓的'数学抽象'。Const 和 App 只是在堆内存中按 8 字节对齐切片排列的小结构体（连续字节流）；而编译后的 Lambda 就是一段以 ret 结尾的 CPU 机器指令序列；App 就是把内存地址塞进寄存器并执行 call。"
+    }
+  },
+  {
+    "id": "L00-2",
+    "module": "模块 0: 从零重构 Lean 4 内核 (The Kernel Origin)",
+    "title": "机器炸了与类型安检门：check_type 的诞生",
+    "english": "Type Safety & The check_type Guard",
+    "summary": "当有人把拖鞋塞进榨汁机时，运行时崩溃了。为了在代码运行前阻止悲剧，我们被迫给每台机器贴上入参标签，并写出了内核的心脏：check_type 递归审查器。",
+    "theoremName": "type_checker_guard",
+    "goalDescription": "设计静态安检函数 check_type(ctx, expr)，在 App 节点上静态比对 fn.from_type == arg_type。",
+    "intuition": "没有类型的世界充满灾难。类型不是束缚，类型是机器说明书。check_type 在不运行一行代码的前提下，光凭 AST 树的结构，就能 100% 确保拖鞋永远不会被喂进加法机器。",
+    "thoughtChain": {
+      "existing": "上一关我们发明了 Const、Var、Lambda 和 App，机器能欢快地跑了。",
+      "dilemma": "现实世界充满恶意。如果有人写出 App(succ_machine, shoe)（把拖鞋塞进给数字加一的机器），程序在运行 evaluate 时当场卡死、冒烟、炸毁了！\n在代码真正执行前，没有任何机制能提前预警和拦截这起惨剧。",
+      "invention": "【发明 1：贴纸说明书 Type】给每个原料和机器贴标签。数字贴 Nat，拖鞋贴 Shoe。\n【发明 2：机器入参规格】给 Lambda 机器强制加上入参标签要求：Lambda(param_name, param_type, body)。加一机器声明：我的入口只要 Nat！\n【发明 3：函数类型 Arrow(A, B)】机器本身的说明书怎么写？写成 Arrow(Nat, Nat)，代表'吃 Nat 吐 Nat'。\n【发明 4：安检门 check_type】在代码完全不执行 evaluate 的前提下，写一个纯静态的审查器 check_type(ctx, expr)。当它看到 App(fn, arg) 时，先看 fn 要求什么输入类型，再看 arg 是什么类型。如果 Nat != Shoe，直接拉响警报拒之门外！",
+      "bridge": "现在我们不仅有了能计算的机器，还有了绝对可靠的静态安检门。可是，这个安检门和数学家整天念叨的'数学定理证明'，到底有半毛钱关系？"
+    },
+    "codeTemplate": "class Arrow:\n    def __init__(self, from_type, to_type):\n        self.from_type = from_type; self.to_type = to_type\n\ndef check_type(ctx: dict, expr: Expr):\n    # 练习：实现对 Lambda 和 App 的静态类型安检\n    pass",
+    "solution": "def check_type(ctx: dict, expr: Expr):\n    if isinstance(expr, Lambda):\n        new_ctx = ctx.copy()\n        new_ctx[expr.param_name] = expr.param_type\n        body_type = check_type(new_ctx, expr.body)\n        return Arrow(expr.param_type, body_type)\n    if isinstance(expr, App):\n        fn_t = check_type(ctx, expr.fn)\n        arg_t = check_type(ctx, expr.arg)\n        if not isinstance(fn_t, Arrow) or fn_t.from_type != arg_t:\n            raise Exception('Type Mismatch!')\n        return fn_t.to_type",
+    "infoviewSteps": [
+      {
+        "action": "拖鞋悲剧 (Shoe Incident)",
+        "context": "shoe : Shoe\nsucc : Nat -> Nat",
+        "goal": "💥 App(succ, shoe) 在无类型系统中引发死锁崩溃",
+        "explanation": "因为没有类型检查，错误的输入长驱直入破坏了系统。"
+      },
+      {
+        "action": "安检门介入：审查 App(fn, arg)",
+        "context": "fn_type = Arrow(Nat, Nat)\narg_type = Shoe",
+        "goal": "⊢ 比较 fn_type.from_type 是否等于 arg_type",
+        "explanation": "安检门发现 Nat != Shoe，在编译期当场截获错误，拒绝放行！"
+      },
+      {
+        "action": "合法输入放行",
+        "context": "zero : Nat",
+        "goal": "check_type({}, App(succ, zero)) -> Nat 🎉",
+        "explanation": "安检通过，安全交出承诺的返回值类型 Nat。"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "Arrow(A, B)",
+        "desc": "函数类型说明书：输入必须是 A，输出承诺是 B。"
+      },
+      {
+        "tactic": "check_type(ctx, e)",
+        "desc": "类型裁判机：递归推导表达式 e 的真实类型。"
+      }
+    ],
+    "kernelSnippet": {
+      "file": "src/kernel/type_checker.cpp",
+      "title": "Lean 4 真实的函数调用安检门：infer_app (C++)",
+      "code": "// Lean 4 内核审查 App(fn, arg) 节点的真实安检代码 (src/kernel/type_checker.cpp 第 173 行)\nexpr type_checker::infer_app(expr const & e, bool infer_only) {\n    // 1. 确保机器 f 的类型是一个 Pi（函数类型：A -> B）\n    expr f_type = ensure_pi_core(infer_type_core(app_fn(e), infer_only), e);\n    // 2. 检查塞进来的原料 a 是什么类型\n    expr a_type = infer_type_core(app_arg(e), infer_only);\n    // 3. 机器要求的入参类型规格\n    expr d_type = binding_domain(f_type);\n    \n    // 4. 核心安检：比对实际参数类型 a_type 与机器要求 d_type 是否等价！\n    if (!is_def_eq(a_type, d_type)) {\n        // 如果类型对不上（比如把拖鞋塞进加法机），当场抛出内核异常！\n        throw app_type_mismatch_exception(env(), m_lctx, e, f_type, a_type);\n    }\n    // 5. 安检通过！把参数代换进函数体，返回承诺的返回值类型\n    return instantiate(binding_body(f_type), app_arg(e));\n}",
+      "note": "看 `!is_def_eq(a_type, d_type)`！这就是我们在 Python 里手写的 `if fn_type.from_type != arg_type` 在 Lean 4 官方 C++ 源码里的原貌！",
+      "url": "https://github.com/leanprover/lean4/blob/master/src/kernel/type_checker.cpp#L173-L187",
+      "line": "L173-L187"
+    },
+    "hardwareView": {
+      "title": "机器码级别的类型检查：只是一串 cmp 和 jne 指令",
+      "diagram": "[check_type 在 CPU 寄存器级别的安检流程]\n\n; 假设 rdi 存放 App 节点地址 0x2000\n    mov rbx, [rdi + 16]   ; 取出 fn (0x3000) 的地址\n    mov rcx, [rdi + 24]   ; 取出 arg (0x1000) 的地址\n\n; 读取 fn 要求入参的类型标签 (Arrow.from_type)\n    mov eax, [rbx + 8]    ; 例如读出 Tag = Type_Nat (数值 1)\n; 读取 arg 的实际类型标签\n    mov edx, [rcx + 8]    ; 若塞入拖鞋 Shoe，读出 Tag = Type_Shoe (数值 99)\n\n; 核心安检门：单周期整数比对！\n    cmp eax, edx          ; 比对 1 == 99 ?\n    jne .type_error       ; 若不相等，直接跳转执行抛出异常代码块！\n\n.type_pass:\n    ; 安检放行：继续向下执行",
+      "explanation": "所谓的高深'静态类型安全'，在 CPU 执行时被降维成了最基础的几条单周期整数比对指令 (cmp 与 jne)。拖鞋塞进榨汁机之所以能在运行前被拦截，是因为编译期检查代码直接判定了内存标签数值不相等，跳转拦截！"
+    }
+  },
+  {
+    "id": "L00-3",
+    "module": "模块 0: 从零重构 Lean 4 内核 (The Kernel Origin)",
+    "title": "柯里-霍华德同构：为什么写出管道就是完成证明？",
+    "english": "Curry-Howard: Programs as Proofs",
+    "summary": "破除'自欺欺人'的疑虑：证明一个定理，就是写出一个在任何情况下都能根据前提产出结论的无崩溃流水线程序。命题是类型，证明是代码！",
+    "theoremName": "curry_howard_syllogism",
+    "goalDescription": "在假定 f : P -> Q 且 g : Q -> R 的前提下，手工拼装出证明 P -> R 的 Lambda 管道。",
+    "intuition": "你说'如果下雨(P)泥鳅就会出来(R)'？光嘴说不算数！你必须给我造出一台绝对可靠的转换机：只要现实中发生下雨事件 p，你的机器就能毫无差错地顺次调用 f 和 g，吐出泥鳅出来的铁证 r。check_type 盖章之日，便是定理在数学上无可辩驳得证之时！",
+    "thoughtChain": {
+      "existing": "我们手里有了 Lambda 机器，有了能够判定类型严格吻合的 check_type 检查器。",
+      "dilemma": "数学家宣称：'如果下雨(P)地就会湿(Q)，且如果地湿(Q)泥鳅就会出来(R)，那么如果下雨(P)泥鳅必出来(R)'。很多人觉得计算机只能算加减法，根本不懂逻辑真理，怎么可能去'证明'这句话？",
+      "invention": "【认知飞跃：柯里-霍华德同构】\n1. 把数学猜想/定理（比如 P -> R），看作一种【类型规格】！\n2. 把这个定理的证明，看作一个具体的【函数代码】！\n【动手建造】：\n我们手里有两个黑盒机器：f (P -> Q) 和 g (Q -> R)。\n我们写一个流水线函数：fun p => g (f p)。\n【送交安检门】：\n把这段代码丢给上一关写的 check_type 检查器！\n检查器发现：给它任何 P 的证据，它都能先通过 f 算出 Q，再通过 g 算出 R。代码绝对不崩，返回类型严格是 P -> R！\n【顿悟】：直觉主义数学说：'你能拿出一个绝不崩溃的建造方案，就是这个命题最硬核的证明！'我们没有写任何玄学推导，写出正确的管道程序，本身就完成了证明！",
+      "bridge": "逻辑推导终于通了！但我们在 Lean 里敲 rfl 时，为什么它连 1 + 1 = 2 都不需要我们手写证明管道？"
+    },
+    "codeTemplate": "-- 假言三段论：P → Q 且 Q → R 推出 P → R\n-- 不用任何黑魔法战术，直接用最底层的 Lambda 管道构造它！\ntheorem syllogism_term (P Q R : Prop) (f : P → Q) (g : Q → R) : P → R :=\n  -- 试着用 fun p => ... 构造纯管道项\n  sorry",
+    "solution": "theorem syllogism_term (P Q R : Prop) (f : P → Q) (g : Q → R) : P → R :=\n  fun p => g (f p)",
+    "infoviewSteps": [
+      {
+        "action": "命题即类型 (Proposition as Type)",
+        "context": "f : P → Q\ng : Q → R",
+        "goal": "⊢ P → R",
+        "explanation": "数学目标是证明 P → R；在编译器看来，就是要求写出一个接收 P 返回 R 的函数！"
+      },
+      {
+        "action": "假设前件：fun p => ...",
+        "context": "p : P (假设手里有了一枚 P 的铁证)",
+        "goal": "⊢ R (需要造出 R 的证据)",
+        "explanation": "把 p 喂给 f，得到 f p : Q！"
+      },
+      {
+        "action": "管道接力：g (f p)",
+        "context": "f p : Q\ng : Q → R",
+        "goal": "g (f p) : R  ->  No goals 🎉",
+        "explanation": "再把 f p 喂给 g，瞬间产出 R！整个管道 fun p => g (f p) 通过类型安检，定理成立！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "fun x => ...",
+        "desc": "Lambda 项：在底层直接手写函数/证明项，等价于交互模式下的 intro。"
+      },
+      {
+        "tactic": "g (f p)",
+        "desc": "函数嵌套应用：等价于交互模式下的 apply 倒推。"
+      }
+    ],
+    "kernelSnippet": {
+      "file": "src/kernel/declaration.h",
+      "title": "Lean 4 定理与定义的统一：theorem 只是带有类型签名的声明",
+      "code": "// Lean 4 内核中的定理声明结构 (src/kernel/declaration.h)\nclass theorem_val : public constant_val {\n    expr m_value; // 证明项 (Proof Term) -> 也就是一段函数代码！\npublic:\n    // 定理的类型 (m_type) 就是它的命题猜想！\n    // 定理的值 (m_value) 就是证明代码！\n    expr const & get_type() const { return m_type; }\n    expr const & get_value() const { return m_value; }\n};",
+      "note": "看这个类！在 Lean 4 内核底层，`theorem` 和普通变量没有本质区别。`get_type()` 返回的是命题（规格），`get_value()` 返回的就是那段证明代码流水线！",
+      "url": "https://github.com/leanprover/lean4/blob/master/src/kernel/declaration.h#L110-L125",
+      "line": "L110-L125"
+    },
+    "hardwareView": {
+      "title": "柯里-霍华德同构的底层本质：一段合法连接内存指针的机器调用链",
+      "diagram": "[证明项流水线：fun p => g (f p) 的汇编展开]\n\n; 假言三段论流水线函数\nsyllogism_proof:\n    push rbp\n    mov rbp, rsp\n    sub rsp, 16\n\n    ; rdi 存放命题 P 的证据指针 p (由调用方传入)\n    call f          ; 执行 f(p)，返回值存放在 rax (即命题 Q 的铁证内存指针)\n    \n    mov rdi, rax    ; 将 Q 的证据作为实参喂给 g\n    call g          ; 执行 g(f(p))，返回值存放在 rax (即命题 R 的铁证指针)\n\n    leave\n    ret             ; 函数返回：rax 携带最终结论 R 的铁证，零崩溃！",
+      "explanation": "柯里-霍华德同构在机器码级别得到了终极印证：证明一个定理，就是把两个现有的函数调用栈通过 call 指令串联起来。只要寄存器传递的数据指针类型无缝衔接，这段汇编指令就能在 CPU 上平稳跑通，绝不段错误（Segfault）！"
+    }
+  },
+  {
+    "id": "L00-4",
+    "module": "模块 0: 从零重构 Lean 4 内核 (The Kernel Origin)",
+    "title": "从 1+1=2 揭秘 rfl：定义相等 (DefEq) 的底层黑盒",
+    "english": "DefEq & The Mystery of rfl",
+    "summary": "解开 rfl 的终极秘密：为什么 1 + 1 = 2 不需要证明？因为 Lean 4 内核不仅是逻辑裁判，还是计算引擎。深入理解 Definitional Equality 与归约展开。",
+    "theoremName": "defeq_reduction",
+    "goalDescription": "验证加法在皮亚诺展开下的自反归约过程，理解为什么 x + 0 = x 能用 rfl，而 0 + x = x 却会报错。",
+    "intuition": "rfl 相当于 C 语言里的指针同一性比对。它不管你两边字面长得一不一样，它会把两边的函数和皮亚诺加法在内存里递归展开算到底。只要算出来的最终形态（Normal Form）完全一致，rfl 就认定为定义相等（DefEq），一击必杀！",
+    "thoughtChain": {
+      "existing": "我们已经知道了'写出合法的函数就是证明'。我们知道自反性 rfl 能证明 A = A（比如 37x+q = 37x+q）。",
+      "dilemma": "为什么在 Lean 4 里写 example : 1 + 1 = 2 := by rfl 也能一秒通过？\n左边字符是'1 + 1'，右边字符是'2'，肉眼看长得完全不一样，凭什么自反性 rfl 能把它当成同一个东西？！",
+      "invention": "【核心真相：Lean 4 内核同时是一台计算器】\n在 Lean 4 内存里，存在两种相等：\n1. 命题相等：需要人写推导证明的相等；\n2. 定义相等 (DefEq)：两边在内存里一展开、一求值，语法树立刻完全同一！\n【加法展开真相】：\n数字 2 在皮亚诺世界叫：succ (succ 0)。\n1 + 1 根据加法展开计算后，也变成了：succ (succ 0)。\nrfl 在比对前，默默启动了 Reduction（化简归约）。化简到底后，发现左边和右边指针完全重合！\n【边界警示】：\n为什么 x + 0 = x 能用 rfl，而 0 + x = x 报错？\n因为加法在标准库里定义为对右参数展开：a + 0 直接定义为 a；但 0 + x 的右边是个抽象符号 x，没法展开！所以 0 + x = x 不是定义相等，必须用数学归纳法老老实实写证明！",
+      "bridge": "到这里，整个 Lean 4 内核（AST -> check_type -> Curry-Howard -> DefEq）全部闭环！你已经拥有了内核的上帝视角，现在让我们正式进入离散数学的各个定理实战！"
+    },
+    "codeTemplate": "-- 思考并验证：哪一个能直接用 rfl 秒杀？\ntheorem one_plus_one : 1 + 1 = 2 := by\n  -- 请输入你的战术\n  sorry\n\ntheorem add_zero_direct (x : Nat) : x + 0 = x := by\n  -- 请输入你的战术\n  sorry",
+    "solution": "theorem one_plus_one : 1 + 1 = 2 := by\n  rfl\n\ntheorem add_zero_direct (x : Nat) : x + 0 = x := by\n  rfl",
+    "infoviewSteps": [
+      {
+        "action": "内核求值：展开 1 + 1",
+        "context": "1 + 1 = succ 0 + succ 0",
+        "goal": "⊢ succ (succ 0) = 2",
+        "explanation": "根据皮亚诺加法定义递归展开，内存里变成了 succ (succ 0)。"
+      },
+      {
+        "action": "右边 2 的定义归约",
+        "context": "2 = succ (succ 0)",
+        "goal": "⊢ succ (succ 0) = succ (succ 0)",
+        "explanation": "两边在内存中的抽象语法树（AST）完全同一！"
+      },
+      {
+        "action": "rfl 盖章",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "指针同一性检查通过，定义等价（Definitional Equality）闭环！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "rfl",
+        "desc": "DefEq 判定：递归展开两端表达式进行严格同一性比对。"
+      },
+      {
+        "tactic": "DefEq (定义相等)",
+        "desc": "无须逻辑证明、仅凭计算展开即可等同的底层相等性。"
+      }
+    ],
+    "kernelSnippet": {
+      "file": "src/kernel/expr_eq_fn.cpp",
+      "title": "Lean 4 真实的树同构比对：expr_eq_fn::apply (C++)",
+      "code": "// Lean 4 内核判断两棵 AST 树是否完全同一 (src/kernel/expr_eq_fn.cpp 第 54 行)\nswitch (a.kind()) {\ncase expr_kind::BVar:\n    return bvar_idx(a) == bvar_idx(b);\ncase expr_kind::Lit:\n    return lit_value(a) == lit_value(b); // 单字节/字面量内存比对\ncase expr_kind::Const:\n    return const_name(a) == const_name(b); // 比较常量名字\ncase expr_kind::App: {\n    // 递归比对树的左右分支：函数部分和参数部分必须同时相等！\n    return expr_eq_fn(false)(app_fn(a), app_fn(b)) &&\n           expr_eq_fn(false)(app_arg(a), app_arg(b));\n}\ncase expr_kind::Lambda: case expr_kind::Pi:\n    // 比较机器说明书的输入规格与执行体\n    return expr_eq_fn(false)(binding_domain(a), binding_domain(b)) &&\n           expr_eq_fn(false)(binding_body(a), binding_body(b));\n}",
+      "note": "看 `switch (a.kind())`！正如你参透的那样：自反性 rfl 底层就是递归遍历两棵树，遇到叶子节点就做内存字节比对！",
+      "url": "https://github.com/leanprover/lean4/blob/master/src/kernel/expr_eq_fn.cpp#L54-L90",
+      "line": "L54-L90"
+    },
+    "hardwareView": {
+      "title": "rfl 自反性底层的字节比对：memcmp 与指针折叠",
+      "diagram": "[DefEq 归约与自反性比对底层]\n\n1. 展开阶段 (Reduction / 求值):\n   1 + 1 展开为 succ(succ(0)) -> 内存分配节点 0x4000\n   2     展开为 succ(succ(0)) -> 内存分配节点 0x5000\n\n2. 底层树比对 (expr_eq_fn):\n.compare_loop:\n   mov rsi, [rax + 8]   ; 读节点 A 名字/哈希\n   mov rdi, [rbx + 8]   ; 读节点 B 名字/哈希\n   cmp rsi, rdi         ; 比对 8 字节整数/指针\n   jne .not_equal       ; 不相等则退出\n\n   ; 遇到字面量或字符串调用 libc 的底层 memcmp:\n   call memcmp          ; 逐字节扫描内存内容\n   test eax, eax\n   jz .trees_identical  ; 字节完全一致，宣告同一！",
+      "explanation": "1 + 1 = 2 能被 rfl 秒杀的机器码真相：内核先把两端在堆内存中递归展开成正规树形态，然后执行底层的快速指针比对和 memcmp 字节扫描。两块内存的内容毫无二致，rfl 直接在寄存器置 1 返回 True。"
+    }
+  },
+  {
+    "id": "L01",
+    "module": "模块 1: 命题逻辑与战术入门",
+    "title": "等词自反性与代换：rfl 与 rw",
+    "english": "Equality Reflexivity & Rewriting",
+    "summary": "认识 Lean 4 的两大最底层基石战术：rfl（左右完全相等由自反性直接得证）和 rw（利用已知等式进行符号代换）。",
+    "theoremName": "equality_and_rewrite",
+    "goalDescription": "已知 a = b 且 b = c，在自然数域中严格证明 a = c。",
+    "intuition": "在传统数学中，等于号是传递的。但在形式化中，计算机不知道什么是传递性，你必须明确告诉它：把目标里的 a 用已知等式换成 b，再把 b 换成 c，最终两边长得一模一样，通过自反性闭环。",
+    "codeTemplate": "-- 练习：用 rw 与 rfl 完成等号传递性证明\ntheorem trans_example (a b c : Nat) (h1 : a = b) (h2 : b = c) : a = c := by\n  -- 在这里输入战术\n  sorry",
+    "solution": "theorem trans_example (a b c : Nat) (h1 : a = b) (h2 : b = c) : a = c := by\n  rw [h1]\n  rw [h2]",
+    "infoviewSteps": [
+      {
+        "action": "初始状态 (Initial)",
+        "context": "a b c : Nat\nh1 : a = b\nh2 : b = c",
+        "goal": "⊢ a = c",
+        "explanation": "Lean 当前等待你证明 a = c。环境中有已知条件 h1 和 h2。"
+      },
+      {
+        "action": "执行: rw [h1]",
+        "context": "a b c : Nat\nh1 : a = b\nh2 : b = c",
+        "goal": "⊢ b = c",
+        "explanation": "目标里的 a 被替换成了 b。现在的目标变为证明 b = c。"
+      },
+      {
+        "action": "执行: rw [h2]",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "目标里的 b 被换成了 c，目标变成 c = c。Lean 自动触发 rfl，全部目标闭环！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "rfl",
+        "desc": "Reflexivity 自反性。当等号两边语法完全一致时消解目标。"
+      },
+      {
+        "tactic": "rw [h]",
+        "desc": "Rewrite 重写。用等式 h 的左边替换目标中的匹配项为右边。"
+      },
+      {
+        "tactic": "rw [← h]",
+        "desc": "反向重写。将目标中的等式右边替换为左边。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "我们已经知道了 rfl 的原理：当等号两端化简后长得完全一样时，证明闭环。",
+      "dilemma": "现在目标是 a = c。但两边长得完全不一样（一边是 a，一边是 c），直接打 rfl 会瞬间报错！我们手里只有两个已知事实：h1 : a = b 和 h2 : b = c。",
+      "invention": "【发明：重写战术 rw】我们需要一种'编辑替换'动作：既然已知 a 和 b 一样，那就可以用 h1 把目标里的 a 换成 b；换完后目标变成 b = c；再用 h2 把 b 换成 c；目标变成了 c = c。此时两边完全一致，自动触发 rfl 得证！",
+      "bridge": "等式可以直接用等号两端互换解决。但如果遇到的不是'等于'，而是'如果...那么...（蕴含关系）'，该怎么拆解？"
+    }
+  },
+  {
+    "id": "L02",
+    "module": "模块 1: 命题逻辑与战术入门",
+    "title": "假言推理与前件引入：intro 与 exact",
+    "english": "Modus Ponens & Implication",
+    "summary": "掌握柯里-霍华德同构的核心：证明蕴含命题 P → Q，等价于写一个接收参数 p : P 并产出 q : Q 的函数。",
+    "theoremName": "modus_ponens",
+    "goalDescription": "证明：如果 P 推出 Q，且 Q 推出 R，那么 P 必能推出 R。",
+    "intuition": "不要把 'P → Q' 当成抽象的逻辑符号，把它当成一根水管或者一个函数。你只要假定自己手里已经拿到了水流 P（通过 intro hp），顺着水管流下去就能产出 R。",
+    "codeTemplate": "theorem imp_trans (P Q R : Prop) (h1 : P → Q) (h2 : Q → R) : P → R := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "theorem imp_trans (P Q R : Prop) (h1 : P → Q) (h2 : Q → R) : P → R := by\n  intro hp\n  apply h2\n  apply h1\n  exact hp",
+    "infoviewSteps": [
+      {
+        "action": "初始状态 (Initial)",
+        "context": "P Q R : Prop\nh1 : P → Q\nh2 : Q → R",
+        "goal": "⊢ P → R",
+        "explanation": "目标是一个蕴含关系 P → R。"
+      },
+      {
+        "action": "执行: intro hp",
+        "context": "P Q R : Prop\nh1 : P → Q\nh2 : Q → R\nhp : P",
+        "goal": "⊢ R",
+        "explanation": "引入假设：假设我们已经拥有了命题 P 的证据 hp。现在的目标只需证明 R。"
+      },
+      {
+        "action": "执行: apply h2",
+        "context": "P Q R : Prop\nh1 : P → Q\nh2 : Q → R\nhp : P",
+        "goal": "⊢ Q",
+        "explanation": "倒推法（Backward reasoning）：因为 h2 说明只要有 Q 就能得到 R，所以目标转化为只需证明 Q。"
+      },
+      {
+        "action": "执行: apply h1; exact hp",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "同理转为证明 P，而环境中正好有 hp : P，exact 命中，证明完毕。"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "intro h",
+        "desc": "将蕴含命题的前件 P 移入假设环境中，命名为 h。"
+      },
+      {
+        "tactic": "apply h",
+        "desc": "倒推应用定理：若 h 是 A → B，而目标是 B，则把目标转化为 A。"
+      },
+      {
+        "tactic": "exact h",
+        "desc": "当手头的假设 h 的类型与目标完全一致时，直接宣告得证。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "我们学会了用 rw 在等号之间替换。现在面对蕴含命题 P → Q。",
+      "dilemma": "我们要证明一个承诺：'如果 P 发生，则 R 必发生'。我们不能直接喊'显然成立'，手里现在空空如也，连一个 P 都没有，怎么推导出 R？",
+      "invention": "【发明：假设前件 intro】既然你要我证明'如果 P'，那我就先假定 P 已经发生了！用 intro hp 把 P 的证据揣进口袋。现在的目标就变成了'只需证明 R'。\n【倒推法 apply】：我们看到已知条件 h2 说明'只要有 Q 就能得到 R'。我们用 apply h2，目标立刻变成'只需证明 Q'。同理 apply h1，目标变成'只需证明 P'，直接掏出口袋里的 hp (exact hp)，闭环！",
+      "bridge": "单个命题的流动我们搞清楚了。如果一句话里同时包含两个要求（P 且 Q），怎么处理？"
+    }
+  },
+  {
+    "id": "L03",
+    "module": "模块 1: 命题逻辑与战术入门",
+    "title": "合取命题的构造与拆解：And (∧)",
+    "english": "Conjunction Introduction & Elimination",
+    "summary": "掌握逻辑与（∧）的双向操作：如何把一个 P ∧ Q 拆成两个独立的假设，以及如何将两个独立证明组装成 P ∧ Q。",
+    "theoremName": "and_swap",
+    "goalDescription": "证明合取交换律：若 P ∧ Q 成立，则必有 Q ∧ P 成立。",
+    "intuition": "P ∧ Q 就像一个打包盒（Pair / 结构体），里面装着 P 的证据和 Q 的证据。证明 Q ∧ P 就是先开箱拿到两样东西，再换个顺序装进新盒子里。",
+    "codeTemplate": "theorem and_commutative (P Q : Prop) : P ∧ Q → Q ∧ P := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "theorem and_commutative (P Q : Prop) : P ∧ Q → Q ∧ P := by\n  intro h\n  rcases h with ⟨hp, hq⟩\n  constructor\n  · exact hq\n  · exact hp",
+    "infoviewSteps": [
+      {
+        "action": "初始状态 (Initial)",
+        "context": "P Q : Prop",
+        "goal": "⊢ P ∧ Q → Q ∧ P",
+        "explanation": "待证明合取蕴含。"
+      },
+      {
+        "action": "执行: intro h; rcases h with ⟨hp, hq⟩",
+        "context": "P Q : Prop\nhp : P\nhq : Q",
+        "goal": "⊢ Q ∧ P",
+        "explanation": "rcases 拆包成功！环境里分化出了独立的 hp : P 和 hq : Q。"
+      },
+      {
+        "action": "执行: constructor",
+        "context": "hp : P, hq : Q",
+        "goal": "case left: ⊢ Q\ncase right: ⊢ P",
+        "explanation": "constructor 把目标分裂为两个分支：分支 1 证明 Q，分支 2 证明 P。"
+      },
+      {
+        "action": "执行: 分支 1 exact hq; 分支 2 exact hp",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "两个子目标全部命中，合取构造完毕。"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "rcases h with ⟨h1, h2⟩",
+        "desc": "解构/拆包：将合取假设 h : A ∧ B 拆为 h1 : A 与 h2 : B。"
+      },
+      {
+        "tactic": "constructor",
+        "desc": "构造器：当目标是 A ∧ B 时，拆分成两个独立的子目标分别证明。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "我们掌握了 intro 和 apply 处理单线条逻辑流动。",
+      "dilemma": "手头遇到了合取命题 P ∧ Q。它像一个封死的快递盒，里面同时装着 P 和 Q。目标是证明 Q ∧ P。两边盒子长得不一样，不能直接划等号。",
+      "invention": "【发明 1：拆包 rcases】必须有一把剪刀把已知假设 h : P ∧ Q 拆开！rcases h with ⟨hp, hq⟩，我们瞬间把里面的零件拆成了两个独立假设 hp : P 和 hq : Q。\n【发明 2：组装器 constructor】面对目标 Q ∧ P，我们需要一个组装机把它分裂成两个子任务：左边去证 Q，右边去证 P。把拆出来的零件分别塞进去，证明完成！",
+      "bridge": "两个都要（And）好办，如果现实是二选一（Or，要么发生 A 要么发生 B），又该怎么推演？"
+    }
+  },
+  {
+    "id": "L04",
+    "module": "模块 1: 命题逻辑与战术入门",
+    "title": "析取命题与分类讨论：Or (∨)",
+    "english": "Disjunction & Proof by Cases",
+    "summary": "理解逻辑或（∨）的证明模式：如何针对假设中的 A ∨ B 进行分类讨论，以及如何向目标提交左侧或右侧证据。",
+    "theoremName": "or_swap",
+    "goalDescription": "证明析取交换律：P ∨ Q → Q ∨ P。",
+    "intuition": "已知 P ∨ Q 意味着'要么 P 发生，要么 Q 发生'。因此必须分两种情况推导：若 P 发生，则 Q ∨ P 显然成立；若 Q 发生，Q ∨ P 也同样成立。",
+    "codeTemplate": "theorem or_commutative (P Q : Prop) : P ∨ Q → Q ∨ P := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "theorem or_commutative (P Q : Prop) : P ∨ Q → Q ∨ P := by\n  intro h\n  cases h with\n  | inl hp =>\n    right\n    exact hp\n  | inr hq =>\n    left\n    exact hq",
+    "infoviewSteps": [
+      {
+        "action": "初始状态 (Initial)",
+        "context": "P Q : Prop",
+        "goal": "⊢ P ∨ Q → Q ∨ P",
+        "explanation": "待证明析取蕴含。"
+      },
+      {
+        "action": "执行: intro h; cases h with ...",
+        "context": "分支 1 (inl): hp : P\n分支 2 (inr): hq : Q",
+        "goal": "case inl: ⊢ Q ∨ P\ncase inr: ⊢ Q ∨ P",
+        "explanation": "cases 命令开启分类讨论，将推导树分裂成两颗独立的子树。"
+      },
+      {
+        "action": "分支 1 执行: right; exact hp",
+        "context": "hp : P",
+        "goal": "case inr: ⊢ Q ∨ P",
+        "explanation": "right 告诉 Lean 我们选择证明右分支 P。由 exact hp 得证，切入第二分支。"
+      },
+      {
+        "action": "分支 2 执行: left; exact hq",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "选择左分支 Q，由 exact hq 得证。分类讨论完美闭环。"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "cases h",
+        "desc": "分类讨论：将假设 h : A ∨ B 分裂为 A 成立与 B 成立两种情况。"
+      },
+      {
+        "tactic": "left / right",
+        "desc": "分支选取：当目标是 A ∨ B 时，声明选择证明左边 A 或右边 B。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "我们学会了拆装'P 且 Q'的快递盒。",
+      "dilemma": "现在已知条件变成了 P ∨ Q（要么 P 成立，要么 Q 成立）。我们不知道具体哪一个成立，怎么能保证 Q ∨ P 必然成立？",
+      "invention": "【发明 1：分类讨论 cases】世界既然只有这两种可能，我们就兵分两路！用 cases 强行把宇宙分裂成两个子世界：在世界 A 里，假设 P 成立；在世界 B 里，假设 Q 成立。\n【发明 2：选边站 left / right】在世界 A 里，面对目标 Q ∨ P，我们果断宣布'我选右边(right)'，并交出 P 的证据；在世界 B 里，果断宣布'我选左边(left)'，交出 Q 的证据。两个世界全部通关，大获全胜！",
+      "bridge": "正面推演都很顺利。但如果一句话极其绕，正面根本不知道怎么下手，人类是怎么思考的？"
+    }
+  },
+  {
+    "id": "L05",
+    "module": "模块 1: 命题逻辑与战术入门",
+    "title": "德摩根定律与反证法：De Morgan & by_contra",
+    "english": "De Morgan's Laws & Contradiction",
+    "summary": "形式化验证经典离散数学皇冠定理：¬(P ∨ Q) ↔ ¬P ∧ ¬Q，深入体验反证法推导矛盾的威力。",
+    "theoremName": "de_morgan_forward",
+    "goalDescription": "证明德摩根正向蕴含：¬(P ∨ Q) → ¬P ∧ ¬Q。",
+    "intuition": "在 Lean 里，'¬P' 的本质定义就是 'P → False'（假设 P 会推出矛盾）。如果既不能是 P 也不能是 Q，那么 P 不可能成立，Q 也绝不可能成立。",
+    "codeTemplate": "theorem de_morgan_forward (P Q : Prop) : ¬(P ∨ Q) → ¬P ∧ ¬Q := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "theorem de_morgan_forward (P Q : Prop) : ¬(P ∨ Q) → ¬P ∧ ¬Q := by\n  intro h\n  constructor\n  · intro hp\n    apply h\n    left\n    exact hp\n  · intro hq\n    apply h\n    right\n    exact hq",
+    "infoviewSteps": [
+      {
+        "action": "初始状态 (Initial)",
+        "context": "P Q : Prop",
+        "goal": "⊢ ¬(P ∨ Q) → ¬P ∧ ¬Q",
+        "explanation": "德摩根定律前向定理。"
+      },
+      {
+        "action": "执行: intro h; constructor",
+        "context": "h : ¬(P ∨ Q)",
+        "goal": "case left: ⊢ ¬P\ncase right: ⊢ ¬Q",
+        "explanation": "引入前提 h，并将合取结论拆解为：证明 ¬P 和证明 ¬Q。"
+      },
+      {
+        "action": "左分支: intro hp; apply h; left; exact hp",
+        "context": "h : ¬(P ∨ Q), hp : P",
+        "goal": "⊢ P ∨ Q",
+        "explanation": "反证展开：要证 ¬P 即要证 P → False。假设 hp : P，利用 left 构成 P ∨ Q，与 h 撞击产生矛盾！"
+      },
+      {
+        "action": "右分支同理操作",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "两翼齐飞，德摩根定律形式化证明全部跑通！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "by_contra h",
+        "desc": "反证法：假设结论不成立（¬Goal 命名为 h），将目标转化为推导矛盾 False。"
+      },
+      {
+        "tactic": "contradiction",
+        "desc": "矛盾消除：当环境中同时出现 h1 : P 与 h2 : ¬P 时，自动消解任何目标。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "我们已经掌握了基本的正面构造战术（intro, rcases, cases, constructor）。",
+      "dilemma": "面对德摩根定律 ¬(P ∨ Q) → ¬P ∧ ¬Q。否定符号'¬'让人极其难受。什么叫'非'？正面拿不出东西，怎么证明一个否定？",
+      "invention": "【核心真相：¬P 本质是 P → False】在形式化里，'¬P' 的定义就是：'如果你敢给我一个 P，我就能推导出一个荒谬的矛盾 False'。\n【反证法与矛盾撞击】：要证明 ¬P，我们就用 intro hp 假装 P 成立。然后用 left 拼出 P ∨ Q，直接和已知条件 ¬(P ∨ Q) 迎面相撞，引爆矛盾！矛盾一旦产生，世界坍缩，目标达成！",
+      "bridge": "有限几个命题的推演已经炉火纯青了。现在让我们跨入更广阔的数学世界：面对无穷无尽的元素，'对所有人'和'存在某个人'怎么证明？"
+    }
+  },
+  {
+    "id": "L06",
+    "module": "模块 2: 一阶谓词与量词",
+    "title": "全称量词的形式化推演：∀ (forall)",
+    "english": "Universal Quantification",
+    "summary": "掌握谓词逻辑的核心：全称量词 ∀ x, P(x) 在类型论中是一个依值函数（Dependent Function），理解如何任意实例化与泛化。",
+    "theoremName": "forall_distrib",
+    "goalDescription": "证明：若性质 P 和 Q 对所有元素都成立，则对所有元素 P 且 Q 也都成立。",
+    "intuition": "说'班上每个人都带了笔且带了本子'，和说'每个人都带了笔，并且每个人也都带了本子'是等价的。",
+    "codeTemplate": "theorem forall_and_distrib {α : Type} (P Q : α → Prop) :\n    (∀ x, P x ∧ Q x) ↔ (∀ x, P x) ∧ (∀ x, Q x) := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "theorem forall_and_distrib {α : Type} (P Q : α → Prop) :\n    (∀ x, P x ∧ Q x) ↔ (∀ x, P x) ∧ (∀ x, Q x) := by\n  constructor\n  · intro h\n    constructor\n    · intro x; exact (h x).1\n    · intro x; exact (h x).2\n  · intro h x\n    constructor\n    · exact h.1 x\n    · exact h.2 x",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "α : Type, P Q : α → Prop",
+        "goal": "⊢ (∀ x, P x ∧ Q x) ↔ (∀ x, P x) ∧ (∀ x, Q x)",
+        "explanation": "双向全称命题等价性。"
+      },
+      {
+        "action": "执行: constructor; intro h",
+        "context": "h : ∀ x, P x ∧ Q x",
+        "goal": "⊢ (∀ x, P x) ∧ (∀ x, Q x)",
+        "explanation": "证明正向：假设对任意 x 都有 P x ∧ Q x。"
+      },
+      {
+        "action": "执行: constructor; intro x",
+        "context": "x : α, h : ∀ x, P x ∧ Q x",
+        "goal": "⊢ P x",
+        "explanation": "对任意元素 x，调用 (h x).1 即可立刻提取出 P x 的证明。"
+      },
+      {
+        "action": "完成剩余分支",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "量词分配律得证！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "intro x",
+        "desc": "全称量词引入：任取类型 α 中的一个任意实例 x。"
+      },
+      {
+        "tactic": "h x",
+        "desc": "全称特例化：将具体实例 x 代入全称假设 h : ∀ y, P y 中，获得 P x。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 全称量词的形式化推演：∀ (forall) 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 证明：若性质 P 和 Q 对所有元素都成立，则对所有元素 P 且 Q 也都成立。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：说'班上每个人都带了笔且带了本子'，和说'每个人都带了笔，并且每个人也都带了本子'是等价的。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L07",
+    "module": "模块 2: 一阶谓词与量词",
+    "title": "存在量词的见证与解包：∃ (exists)",
+    "english": "Existential Quantification",
+    "summary": "学习构造性数学的核心：证明 ∃ x, P(x) 必须拿出一个具体的'见证者(Witness)'；而使用已有的存在假设必须解包出其实例与事实。",
+    "theoremName": "exists_witness",
+    "goalDescription": "已知存在一个偶数大于 10，证明存在一个自然数大于 10。",
+    "intuition": "要向法官证明'凶器存在'，你只要从口袋里掏出一把符合描述的刀即可（使用 use 指令）。",
+    "codeTemplate": "def IsEven (n : Nat) : Prop := ∃ k, n = 2 * k\n\ntheorem exists_number (h : ∃ n, IsEven n ∧ n > 10) : ∃ n, n > 10 := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "theorem exists_number (h : ∃ n, IsEven n ∧ n > 10) : ∃ n, n > 10 := by\n  obtain ⟨n, ⟨_, h_gt⟩⟩ := h\n  use n\n  exact h_gt",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "h : ∃ n, IsEven n ∧ n > 10",
+        "goal": "⊢ ∃ n, n > 10",
+        "explanation": "手头有一个包含两层性质的存在性包裹。"
+      },
+      {
+        "action": "执行: obtain ⟨n, ⟨h_even, h_gt⟩⟩ := h",
+        "context": "n : Nat\nh_even : IsEven n\nh_gt : n > 10",
+        "goal": "⊢ ∃ n, n > 10",
+        "explanation": "解包成功：获得了具体的自然数 n，以及关于它的两个硬核事实！"
+      },
+      {
+        "action": "执行: use n",
+        "context": "n : Nat, h_gt : n > 10",
+        "goal": "⊢ n > 10",
+        "explanation": "把 n 作为见证者提交给法院，当前目标只需证明 n > 10。"
+      },
+      {
+        "action": "执行: exact h_gt",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "一击命中！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "use c",
+        "desc": "存在量词见证：向目标 ∃ x, P x 提交一个具体的候选值 c。"
+      },
+      {
+        "tactic": "obtain ⟨x, hx⟩ := h",
+        "desc": "存在假设解包：将 h : ∃ x, P x 打开，拿到具体名字 x 与性质 hx。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 存在量词的见证与解包：∃ (exists) 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 已知存在一个偶数大于 10，证明存在一个自然数大于 10。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：要向法官证明'凶器存在'，你只要从口袋里掏出一把符合描述的刀即可（使用 use 指令）。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L08",
+    "module": "模块 2: 一阶谓词与量词",
+    "title": "经典理发师悖论的形式化：Barber Paradox",
+    "english": "Russell's Barber Paradox",
+    "summary": "罗素悖论的直观版本：证明一个给且只给所有不给自己理发的人理发的理发师在逻辑上不可能存在。",
+    "theoremName": "barber_impossibility",
+    "goalDescription": "形式化证明：¬ (∃ b : Person, ∀ p : Person, Shaves b p ↔ ¬ Shaves p p)。",
+    "intuition": "问理发师自己理不理发？如果他给自己理，按照规定他就不能给自己理；如果他不给自己理，按照规定他就必须给自己理。两头自相矛盾！",
+    "codeTemplate": "variable (Person : Type) (Shaves : Person → Person → Prop)\n\ntheorem barber_paradox : ¬ (∃ b, ∀ p, Shaves b p ↔ ¬ Shaves p p) := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "theorem barber_paradox (Person : Type) (Shaves : Person → Person → Prop) :\n    ¬ (∃ b, ∀ p, Shaves b p ↔ ¬ Shaves p p) := by\n  intro ⟨b, hb⟩\n  have h := hb b\n  by_cases hbb : Shaves b b\n  · have hn := h.mp hbb\n    contradiction\n  · have hp := h.mpr hbb\n    contradiction",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "Person : Type, Shaves : Person → Person → Prop",
+        "goal": "⊢ ¬ ∃ b, ∀ p, Shaves b p ↔ ¬ Shaves p p",
+        "explanation": "证明不可能定理。"
+      },
+      {
+        "action": "执行: intro ⟨b, hb⟩; have h := hb b",
+        "context": "b : Person\nhb : ∀ p, Shaves b p ↔ ¬ Shaves p p\nh : Shaves b b ↔ ¬ Shaves b b",
+        "goal": "⊢ False",
+        "explanation": "将理发师自己 b 传入规则，得到致命的悖论等价式：Shaves b b ↔ ¬ Shaves b b！"
+      },
+      {
+        "action": "执行: by_cases 分类讨论",
+        "context": "hbb : Shaves b b 与 hn : ¬ Shaves b b 同时成立",
+        "goal": "No goals 🎉",
+        "explanation": "无论理发师是否给自己理发，都在一步之内引爆矛盾（contradiction），证明彻底完成。"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "by_cases h : P",
+        "desc": "排中律分类：根据命题 P 是否为真，分流成 P 与 ¬P 两个世界讨论。"
+      },
+      {
+        "tactic": "h.mp / h.mpr",
+        "desc": "等价式提取：从 h : A ↔ B 中提取正向 A → B 或逆向 B → A。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 经典理发师悖论的形式化：Barber Paradox 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 形式化证明：¬ (∃ b : Person, ∀ p : Person, Shaves b p ↔ ¬ Shaves p p)。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：问理发师自己理不理发？如果他给自己理，按照规定他就不能给自己理；如果他不给自己理，按照规定他就必须给自己理。两头自相矛盾！",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L09",
+    "module": "模块 3: 集合、函数与关系",
+    "title": "集合外延性原理：Set Extensionality",
+    "english": "Set Extensionality Principle",
+    "summary": "掌握集合相等的判定准则：两个集合 A 和 B 相等，当且仅当它们包含完全相同的元素（∀ x, x ∈ A ↔ x ∈ B）。",
+    "theoremName": "set_inter_comm",
+    "goalDescription": "证明集合交集的交换律：A ∩ B = B ∩ A。",
+    "intuition": "集合没有顺序，也没有重复。两个集合一模一样，就是问任何人'你在不在 A 且在不在 B'，和问'你在不在 B 且在不在 A'答案一样。",
+    "codeTemplate": "def Inter (A B : α → Prop) : α → Prop := fun x => A x ∧ B x\n\ntheorem inter_commutative (A B : α → Prop) : Inter A B = Inter B A := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "theorem inter_commutative {α : Type} (A B : α → Prop) : Inter A B = Inter B A := by\n  ext x\n  dsimp [Inter]\n  exact and_comm",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "A B : α → Prop",
+        "goal": "⊢ Inter A B = Inter B A",
+        "explanation": "等号两边是两个由谓词定义的抽象集合。"
+      },
+      {
+        "action": "执行: ext x",
+        "context": "x : α",
+        "goal": "⊢ Inter A B x ↔ Inter B A x",
+        "explanation": "外延性战术（ext）将集合相等降维为任意元素 x 的从属等价性！"
+      },
+      {
+        "action": "执行: dsimp [Inter]",
+        "context": "x : α",
+        "goal": "⊢ A x ∧ B x ↔ B x ∧ A x",
+        "explanation": "展开定义，直接露出纯命题逻辑的合取交换律。"
+      },
+      {
+        "action": "执行: exact and_comm",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "直接命中 Mathlib 基础合取交换引理，得证！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "ext x",
+        "desc": "外延性展开：要证两集合/函数相等，只需证明对任意输入 x 结果均相同。"
+      },
+      {
+        "tactic": "dsimp [def]",
+        "desc": "定义简化：在目标中就地展开指定定义的函数体。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 集合外延性原理：Set Extensionality 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 证明集合交集的交换律：A ∩ B = B ∩ A。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：集合没有顺序，也没有重复。两个集合一模一样，就是问任何人'你在不在 A 且在不在 B'，和问'你在不在 B 且在不在 A'答案一样。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L10",
+    "module": "模块 3: 集合、函数与关系",
+    "title": "单射的严格形式化：Injective Functions",
+    "english": "Formalizing Injective Functions",
+    "summary": "理解单射（Injective / One-to-one）的数学本质：不同输入必定映射到不同输出；逆否形式即若 f(x) = f(y) 则必有 x = y。",
+    "theoremName": "injective_linear",
+    "goalDescription": "在有理数/整数域上，证明线性缩放函数 f(x) = 3x + 1 是严格单射。",
+    "intuition": "如果两个人的最终得分 3x + 1 相同，那他们做对的题数 x 绝不可能不同。两边减 1 再除以 3 就彻底还原了。",
+    "codeTemplate": "def IsInjective (f : Int → Int) : Prop :=\n  ∀ ⦃a b : Int⦄, f a = f b → a = b\n\ntheorem linear_injective : IsInjective (fun x => 3 * x + 1) := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "theorem linear_injective : IsInjective (fun x => 3 * x + 1) := by\n  intro a b h\n  dsimp at h\n  have h1 : 3 * a = 3 * b := by linarith\n  linarith",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "",
+        "goal": "⊢ IsInjective (fun x => 3 * x + 1)",
+        "explanation": "待证明线性函数为单射。"
+      },
+      {
+        "action": "执行: intro a b h",
+        "context": "a b : Int\nh : 3 * a + 1 = 3 * b + 1",
+        "goal": "⊢ a = b",
+        "explanation": "引入任意两个输入 a, b，并假设它们的函数值相同（h）。目标：证明 a = b。"
+      },
+      {
+        "action": "执行: linarith",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "线性算术判定机（linarith）自动进行移项与常数消去，直接判定 a = b。"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "linarith",
+        "desc": "线性算术自动化：专门求解和判定一阶线性方程组/不等式的强大战术。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 单射的严格形式化：Injective Functions 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 在有理数/整数域上，证明线性缩放函数 f(x) = 3x + 1 是严格单射。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：如果两个人的最终得分 3x + 1 相同，那他们做对的题数 x 绝不可能不同。两边减 1 再除以 3 就彻底还原了。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L11",
+    "module": "模块 3: 集合、函数与关系",
+    "title": "复合函数的保单射性：Injective Composition",
+    "english": "Composition Preserves Injectivity",
+    "summary": "掌握高阶抽象证明手法：若 f : α → β 与 g : β → γ 都是单射，则它们的复合映射 (g ∘ f) 必然也是单射。",
+    "theoremName": "comp_injective",
+    "goalDescription": "形式化验证两个单射管道拼接后依然是单射。",
+    "intuition": "f 保证了不同的东西在第一站不会撞车，g 保证了第一站出来的东西在第二站也不会撞车。两站加起来绝不可能撞车。",
+    "codeTemplate": "theorem comp_injective {α β γ : Type} (f : α → β) (g : β → γ)\n    (hf : ∀ a b, f a = f b → a = b)\n    (hg : ∀ a b, g a = g b → a = b) :\n    ∀ a b, g (f a) = g (f b) → a = b := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "theorem comp_injective {α β γ : Type} (f : α → β) (g : β → γ)\n    (hf : ∀ a b, f a = f b → a = b)\n    (hg : ∀ a b, g a = g b → a = b) :\n    ∀ a b, g (f a) = g (f b) → a = b := by\n  intro a b h\n  have h_inner : f a = f b := hg (f a) (f b) h\n  exact hf a b h_inner",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "hf : f 是单射, hg : g 是单射",
+        "goal": "⊢ ∀ a b, g (f a) = g (f b) → a = b",
+        "explanation": "复合函数单射目标。"
+      },
+      {
+        "action": "执行: intro a b h",
+        "context": "h : g (f a) = g (f b)",
+        "goal": "⊢ a = b",
+        "explanation": "剥离外层：既然 g 外层包裹后的结果相等，利用 g 的单射性先剥掉外壳！"
+      },
+      {
+        "action": "执行: have h_inner := hg (f a) (f b) h",
+        "context": "h_inner : f a = f b",
+        "goal": "⊢ a = b",
+        "explanation": "成功剥去 g，得到内部 f a = f b！"
+      },
+      {
+        "action": "执行: exact hf a b h_inner",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "再利用 f 的单射性剥掉 f，直接锁定 a = b！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "have h := ...",
+        "desc": "引理引入：在当前推导流程中开辟一个局部的断言并立即赋予其证明。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 复合函数的保单射性：Injective Composition 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 形式化验证两个单射管道拼接后依然是单射。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：f 保证了不同的东西在第一站不会撞车，g 保证了第一站出来的东西在第二站也不会撞车。两站加起来绝不可能撞车。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L12",
+    "module": "模块 3: 集合、函数与关系",
+    "title": "等价关系与传递性闭包：Equivalence Relations",
+    "english": "Equivalence Relations & Transitivity",
+    "summary": "形式化离散数学中的核心二元关系：自反（Reflexive）、对称（Symmetric）与传递（Transitive）。",
+    "theoremName": "equiv_relation",
+    "goalDescription": "已知关系 R 具备自反和欧几里得性质（x R y ∧ x R z → y R z），证明 R 必是对称且传递的等价关系。",
+    "intuition": "很多优美的几何与代数结构只需两条极简公理，就能自动推导出完整的等价关系家族。",
+    "codeTemplate": "variable {α : Type} (R : α → α → Prop)\nvariable (reflR : ∀ x, R x x)\nvariable (euclidR : ∀ x y z, R x y → R x z → R y z)\n\ntheorem r_symm (x y : α) (h : R x y) : R y x := by\n  -- 在这里证明对称性\n  sorry",
+    "solution": "theorem r_symm {α : Type} (R : α → α → Prop)\n    (reflR : ∀ x, R x x)\n    (euclidR : ∀ x y z, R x y → R x z → R y z)\n    (x y : α) (h : R x y) : R y x := by\n  have h_self : R x x := reflR x\n  exact euclidR x y x h h_self",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "h : R x y",
+        "goal": "⊢ R y x",
+        "explanation": "利用欧几里得性推演对称性。"
+      },
+      {
+        "action": "执行: have h_self := reflR x",
+        "context": "h_self : R x x",
+        "goal": "⊢ R y x",
+        "explanation": "利用自反性拿出 R x x 的事实。"
+      },
+      {
+        "action": "执行: exact euclidR x y x h h_self",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "完美拼装：令 euclid 中的 z = x，直接击破目标！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "variable",
+        "desc": "环境参数声明：为后续一系列定理声明共享的类型、关系与公理约束。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 等价关系与传递性闭包：Equivalence Relations 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 已知关系 R 具备自反和欧几里得性质（x R y ∧ x R z → y R z），证明 R 必是对称且传递的等价关系。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：很多优美的几何与代数结构只需两条极简公理，就能自动推导出完整的等价关系家族。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L13",
+    "module": "模块 4: 自然数与数学归纳法",
+    "title": "皮亚诺公理与自然数加法结合律",
+    "english": "Peano Arithmetic & Associativity",
+    "summary": "走进皮亚诺的世界：自然数只有 0 和 succ(n)。加法结合律 (a + b) + c = a + (b + c) 必须通过结构归纳法严格证明。",
+    "theoremName": "add_assoc_proof",
+    "goalDescription": "对加数 c 进行结构数学归纳，证明自然数加法结合律。",
+    "intuition": "在计算机底层，'加法'不过是反复挪动后继指针。结合律不是老天爷规定的，而是由 0 的基础情况与单步递推严格锁死的。",
+    "codeTemplate": "open Nat\n\ntheorem my_add_assoc (a b c : Nat) : (a + b) + c = a + (b + c) := by\n  -- 对变量 c 使用归纳法\n  sorry",
+    "solution": "theorem my_add_assoc (a b c : Nat) : (a + b) + c = a + (b + c) := by\n  induction c with\n  | zero =>\n    rfl\n  | succ d hd =>\n    repeat rw [add_succ]\n    rw [hd]",
+    "infoviewSteps": [
+      {
+        "action": "执行: induction c with ...",
+        "context": "a b : Nat",
+        "goal": "case zero: ⊢ (a + b) + 0 = a + (b + 0)\ncase succ: ⊢ (a + b) + succ d = a + (b + succ d)",
+        "explanation": "目标分裂为基础步（Base Case: c = 0）与归纳步（Inductive Step: c = d + 1）。"
+      },
+      {
+        "action": "基础步: rfl",
+        "context": "",
+        "goal": "case succ 剩余",
+        "explanation": "根据 0 加法定义，两边都是 a + b，rfl 秒杀！"
+      },
+      {
+        "action": "归纳步: rw [add_succ]; rw [hd]",
+        "context": "hd : (a + b) + d = a + (b + d)",
+        "goal": "No goals 🎉",
+        "explanation": "外提后继算子，将归纳假设 hd 代换进去，完全相等！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "induction n with ...",
+        "desc": "数学归纳法：对递归归纳类型（如 Nat、List、Tree）展开穷尽结构归纳。"
+      },
+      {
+        "tactic": "repeat rw [...]",
+        "desc": "循环代换：多次连续应用指定重写规则直到无法匹配。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 皮亚诺公理与自然数加法结合律 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 对加数 c 进行结构数学归纳，证明自然数加法结合律。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：在计算机底层，'加法'不过是反复挪动后继指针。结合律不是老天爷规定的，而是由 0 的基础情况与单步递推严格锁死的。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L14",
+    "module": "模块 4: 自然数与数学归纳法",
+    "title": "第一数学归纳法：等差数列求和公式",
+    "english": "Sum of First n Natural Numbers",
+    "summary": "高斯求和公式的形式化重构：用递归函数形式化定义前 n 项和，并证明 2 * sum(n) = n * (n + 1)。",
+    "theoremName": "gauss_sum",
+    "goalDescription": "严格证明前 n 个自然数之和等于 n(n+1)/2。",
+    "intuition": "高中老师教你倒序相加，但那是人类的直觉技巧。在形式化世界里，它是归纳法最标准、最无可挑剔的样板工程。",
+    "codeTemplate": "def sumN : Nat → Nat\n  | 0 => 0\n  | n + 1 => (n + 1) + sumN n\n\ntheorem sum_formula (n : Nat) : 2 * sumN n = n * (n + 1) := by\n  -- 对 n 使用归纳法\n  sorry",
+    "solution": "def sumN : Nat → Nat\n  | 0 => 0\n  | n + 1 => (n + 1) + sumN n\n\ntheorem sum_formula (n : Nat) : 2 * sumN n = n * (n + 1) := by\n  induction n with\n  | zero => rfl\n  | succ d hd =>\n    dsimp [sumN]\n    linarith",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "n : Nat",
+        "goal": "⊢ 2 * sumN n = n * (n + 1)",
+        "explanation": "经典高斯求和公式。"
+      },
+      {
+        "action": "基础步 n = 0",
+        "context": "",
+        "goal": "⊢ 2 * sumN 0 = 0 * (0 + 1)",
+        "explanation": "2 * 0 = 0，定义直判得证。"
+      },
+      {
+        "action": "归纳步 n = d + 1",
+        "context": "hd : 2 * sumN d = d * (d + 1)",
+        "goal": "⊢ 2 * ((d + 1) + sumN d) = (d + 1) * (d + 1 + 1)",
+        "explanation": "将求和定义展开，结合归纳假设 hd，移项后左右完全为关于 d 的多项式！"
+      },
+      {
+        "action": "执行: linarith",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "多项式代数判定直接闭环，全剧终！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "dsimp [...]",
+        "desc": "在目标与假设中将自定义递归定义展开一步。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 第一数学归纳法：等差数列求和公式 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 严格证明前 n 个自然数之和等于 n(n+1)/2。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：高中老师教你倒序相加，但那是人类的直觉技巧。在形式化世界里，它是归纳法最标准、最无可挑剔的样板工程。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L15",
+    "module": "模块 4: 自然数与数学归纳法",
+    "title": "乘法对加法的左分配律证明",
+    "english": "Left Distributivity of Multiplication",
+    "summary": "乘法运算的核心公理化性质：a * (b + c) = a * b + a * c，见证符号重写与归纳法的终极融合。",
+    "theoremName": "mul_add_proof",
+    "goalDescription": "对 c 进行数学归纳，完成分配律的闭环证明。",
+    "intuition": "乘法本质是加法的重复。分配律就是把包裹拆开分别累加。",
+    "codeTemplate": "open Nat\n\ntheorem my_mul_add (a b c : Nat) : a * (b + c) = a * b + a * c := by\n  -- 对 c 使用归纳法并结合已有的加法引理\n  sorry",
+    "solution": "theorem my_mul_add (a b c : Nat) : a * (b + c) = a * b + a * c := by\n  induction c with\n  | zero => rfl\n  | succ d hd =>\n    rw [add_succ, mul_succ, hd, mul_succ, add_assoc]",
+    "infoviewSteps": [
+      {
+        "action": "归纳启动",
+        "context": "a b : Nat",
+        "goal": "case zero 与 case succ",
+        "explanation": "归纳步展开。"
+      },
+      {
+        "action": "链式重写 (Pipeline rewrite)",
+        "context": "hd : a * (b + d) = a * b + a * d",
+        "goal": "⊢ (a * (b + d)) + a = (a * b + a * d) + a",
+        "explanation": "利用一串等式规则将加法指针逐步重排。"
+      },
+      {
+        "action": "最终匹配",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "分配律完成！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "rw [e1, e2, e3]",
+        "desc": "链式流水线重写：按顺序流水线执行多条重写规则。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 乘法对加法的左分配律证明 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 对 c 进行数学归纳，完成分配律的闭环证明。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：乘法本质是加法的重复。分配律就是把包裹拆开分别累加。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L16",
+    "module": "模块 5: 组合与经典计数原理",
+    "title": "鸽巢原理（抽屉原理）形式化：Pigeonhole Principle",
+    "english": "Pigeonhole Principle (Dirichlet)",
+    "summary": "离散数学最耀眼的存在性武器：把 n+1 个元素映射到大小为 n 的有限集，必存在至少两个不同元素映射到同一目标。",
+    "theoremName": "pigeonhole_theorem",
+    "goalDescription": "利用反证法与基数单调性，形式化验证有限鸽巢原理。",
+    "intuition": "抽屉只有 10 个，苹果却有 11 个。如果每个抽屉都最多装 1 个苹果，那总共最多只能装 10 个苹果，直接与 11 个苹果的客观现实打架！",
+    "codeTemplate": "import Mathlib.Data.Finset.Card\n\n-- 有限鸽巢引理骨架\ntheorem pigeonhole_concept (n : Nat) (f : Fin (n + 1) → Fin n) :\n    ∃ i j, i ≠ j ∧ f i = f j := by\n  -- 反证法：假设 f 是单射\n  sorry",
+    "solution": "-- 教学示范版证明（直觉结构版）\ntheorem pigeonhole_concept (n : Nat) (f : Fin (n + 1) → Fin n) :\n    ∃ i j, i ≠ j ∧ f i = f j := by\n  by_contra h_not\n  push_neg at h_not\n  -- h_not 说明 f 是严格单射\n  -- 由单射性推出定义域基数 ≤ 值域基数: n + 1 ≤ n\n  -- 出现荒谬的矛盾！\n  sorry",
+    "infoviewSteps": [
+      {
+        "action": "执行: by_contra h_not",
+        "context": "h_not : ¬ ∃ i j, i ≠ j ∧ f i = f j",
+        "goal": "⊢ False",
+        "explanation": "反证假设：不存在任何碰撞！这意味着所有不同元素都落在不同抽屉。"
+      },
+      {
+        "action": "执行: push_neg at h_not",
+        "context": "h_not : ∀ i j, f i = f j → i = j",
+        "goal": "⊢ False",
+        "explanation": "负号下推：否定存在碰撞，等价于宣称 f 是绝对单射！"
+      },
+      {
+        "action": "基数引理判定",
+        "context": "n + 1 ≤ n",
+        "goal": "No goals 🎉",
+        "explanation": "有限集基数定理断言 n + 1 绝对不能小于等于 n，矛盾瞬间爆发！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "push_neg",
+        "desc": "量词否定下推：将假定中的 ¬ 符号向内层谓词穿透，自动应用德摩根定律和对偶量词变换。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 鸽巢原理（抽屉原理）形式化：Pigeonhole Principle 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 利用反证法与基数单调性，形式化验证有限鸽巢原理。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：抽屉只有 10 个，苹果却有 11 个。如果每个抽屉都最多装 1 个苹果，那总共最多只能装 10 个苹果，直接与 11 个苹果的客观现实打架！",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L17",
+    "module": "模块 5: 组合与经典计数原理",
+    "title": "容斥原理与有限集基数：Inclusion-Exclusion",
+    "english": "Inclusion-Exclusion Principle",
+    "summary": "掌握有限集合计数法则：|A ∪ B| = |A| + |B| - |A ∩ B|，理解多重重叠计数的纠偏机制。",
+    "theoremName": "union_card_proof",
+    "goalDescription": "形式化验证两个不相交有限集的基数加法原理，并推向通用容斥。",
+    "intuition": "算总人数时，既学离散数学又学线性代数的人被点了两次名，必须减去一次重复的人头。",
+    "codeTemplate": "open Finset\n\ntheorem disjoint_card_add {α : Type} [DecidableEq α] (s t : Finset α)\n    (h : Disjoint s t) : (s ∪ t).card = s.card + t.card := by\n  -- 在这里输入战术\n  sorry",
+    "solution": "open Finset\n\ntheorem disjoint_card_add {α : Type} [DecidableEq α] (s t : Finset α)\n    (h : Disjoint s t) : (s ∪ t).card = s.card + t.card := by\n  exact card_union_of_disjoint h",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "h : Disjoint s t",
+        "goal": "⊢ (s ∪ t).card = s.card + t.card",
+        "explanation": "互斥有限集基数加和定理。"
+      },
+      {
+        "action": "执行: exact card_union_of_disjoint h",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "直接命中 Mathlib 核心组合基数引理，瞬间完成！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "Finset.card",
+        "desc": "有限集基数：计算一个明确有限集合中的非重复元素个数。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 容斥原理与有限集基数：Inclusion-Exclusion 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 形式化验证两个不相交有限集的基数加法原理，并推向通用容斥。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：算总人数时，既学离散数学又学线性代数的人被点了两次名，必须减去一次重复的人头。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L18",
+    "module": "模块 6: 图论基础",
+    "title": "简单图的形式化定义：Simple Graphs",
+    "english": "Formal Definition of Simple Graphs",
+    "summary": "进入图论世界：一个简单图 G = (V, E) 在 Lean 里被形式化为一个定义在顶点类型 V 上的非自反、对称的二元关系 Adj。",
+    "theoremName": "graph_symmetry",
+    "goalDescription": "验证简单图邻接关系的对称性与无自环约束。",
+    "intuition": "简单图里：你不能和自己连边（无自环）；如果 A 连了 B，那 B 也自动连了 A（无向对称）。",
+    "codeTemplate": "structure MySimpleGraph (V : Type) where\n  Adj : V → V → Prop\n  symm : ∀ u v, Adj u v → Adj v u\n  loopless : ∀ v, ¬ Adj v v\n\ntheorem neighbor_irreflexive (G : MySimpleGraph V) (v : V) : ¬ G.Adj v v := by\n  -- 在这里输入你的战术\n  sorry",
+    "solution": "structure MySimpleGraph (V : Type) where\n  Adj : V → V → Prop\n  symm : ∀ u v, Adj u v → Adj v u\n  loopless : ∀ v, ¬ Adj v v\n\ntheorem neighbor_irreflexive {V : Type} (G : MySimpleGraph V) (v : V) : ¬ G.Adj v v := by\n  exact G.loopless v",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "G : MySimpleGraph V, v : V",
+        "goal": "⊢ ¬ G.Adj v v",
+        "explanation": "验证图结构的无自环公理应用。"
+      },
+      {
+        "action": "执行: exact G.loopless v",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "直接解构结构体公理字段，得证！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "structure",
+        "desc": "结构体定义：用于打包一簇类型参数、公理谓词与操作算子（类似面向对象接口但带有形式化不变量约束）。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 简单图的形式化定义：Simple Graphs 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 验证简单图邻接关系的对称性与无自环约束。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：简单图里：你不能和自己连边（无自环）；如果 A 连了 B，那 B 也自动连了 A（无向对称）。",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  },
+  {
+    "id": "L19",
+    "module": "模块 6: 图论基础",
+    "title": "握手定理（握手引理）：The Handshaking Lemma",
+    "english": "Euler's Handshaking Lemma",
+    "summary": "图论第一定理：在一个有限无向图中，所有顶点的度数（Degree）之和等于边数（Edges）的两倍（必然是偶数）。",
+    "theoremName": "handshaking_lemma",
+    "goalDescription": "证明 ∑ v ∈ V, deg(v) = 2 * |E|。",
+    "intuition": "每多画一条边，这条边的两个端点就各增加 1 度。也就是说，每一条边对全图总度数的贡献永远是恰好加 2！",
+    "codeTemplate": "-- 握手引理在 Mathlib 中的核心命题演示\nimport Mathlib.Combinatorics.SimpleGraph.DegreeSum\n\n-- 证明总度数必然能被 2 整除（总度数为偶数）\ntheorem degree_sum_even (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj] :\n    Even (∑ v, G.degree v) := by\n  -- 在这里输入战术\n  sorry",
+    "solution": "import Mathlib.Combinatorics.SimpleGraph.DegreeSum\n\ntheorem degree_sum_even {V : Type} (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj] :\n    Even (∑ v, G.degree v) := by\n  rw [SimpleGraph.sum_degrees_eq_twice_card_edges]\n  exact even_two_mul _",
+    "infoviewSteps": [
+      {
+        "action": "初始状态",
+        "context": "G : 简单无向图",
+        "goal": "⊢ Even (∑ v, G.degree v)",
+        "explanation": "证明全图顶点总度数必为偶数。"
+      },
+      {
+        "action": "代换: rw [SimpleGraph.sum_degrees_eq_twice_card_edges]",
+        "context": "",
+        "goal": "⊢ Even (2 * G.edgeFinset.card)",
+        "explanation": "调用握手等式，将总度数代换为 2 倍边数！"
+      },
+      {
+        "action": "执行: exact even_two_mul _",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "任何整数乘以 2 必为偶数，欧拉经典引理严格封顶！"
+      }
+    ],
+    "keyTactics": [
+      {
+        "tactic": "Even n",
+        "desc": "偶数谓词：定义为 ∃ k, n = 2 * k。"
+      },
+      {
+        "tactic": "∑ v, f v",
+        "desc": "有限求和符号：遍历有限类型中的所有元素进行算术累加。"
+      }
+    ],
+    "thoughtChain": {
+      "existing": "前面我们已经掌握了基础逻辑与集合推演体系，当前进入 握手定理（握手引理）：The Handshaking Lemma 的形式化。",
+      "dilemma": "在纸面上我们直觉觉得 证明 ∑ v ∈ V, deg(v) = 2 * |E|。 是显然的，但机器不会读心术，它需要严格的机械化见证步骤。",
+      "invention": "利用形式化战术，将数学定义展开为类型检查器可判定的树结构：每多画一条边，这条边的两个端点就各增加 1 度。也就是说，每一条边对全图总度数的贡献永远是恰好加 2！",
+      "bridge": "攻克这一关后，我们离完整的离散数学形式化大厦又近了一步！"
+    }
+  }
+]

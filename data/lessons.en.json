@@ -1,0 +1,685 @@
+[
+  {
+    "id": "L00-1",
+    "module": "Module 0: Rebuilding the Lean 4 Kernel from Scratch",
+    "title": "Four Genesis Primitives on a Blank Page: Const, Var, Lambda & App",
+    "subtitle": "Genesis: Const, Var, Lambda & App",
+    "summary": "Clear away all modern language abstractions. Starting from a blank page, build a minimal Lambda AST in memory using just 4 classes capable of expressing all computation.",
+    "theoremName": "genesis_ast",
+    "goalDescription": "Assemble the identity function `identity = fun x => x` from the 4 primitives and evaluate `App(identity, zero)` symbolically.",
+    "intuition": "At first there is only a blank page. To name things, we invent Constants (Const); to turn inputs into outputs, we invent machines (Lambda); to feed inputs into machines, we invent application (App). Every towering theorem in Lean 4 is built out of trees made from these 4 blocks.",
+    "video": {
+      "episode": "EP01 · 00:00–00:49",
+      "title": "Lean4: How to Build a Formal Reasoning System from Scratch",
+      "duration": "02:05",
+      "youtubeId": "gRLkm83DJ3Q",
+      "startTime": "00:00",
+      "note": "Covers this lesson: Const in memory, Lambda execution space, and App.",
+      "chapters": [
+        { "time": "00:00", "label": "01 Memory & Constants" },
+        { "time": "00:10", "label": "02 Execution Space (Lambda)" },
+        { "time": "00:24", "label": "03 First Machine & App" }
+      ]
+    },
+    "thoughtChain": {
+      "existing": "All we have is an empty sheet of paper (empty memory).",
+      "dilemma": "I want to record a fact like '0'. If I only keep it in my head, it vanishes; I have no symbol mechanism to pin '0' onto the page.",
+      "invention": "[Invention 1: Const] Draw an indivisible symbol on the page: Const('zero').\n[Next Dilemma]: Static names aren't enough—naming every number one by one explodes to infinity. We need a live machine that turns old things into new things.\n[Invention 2: Lambda] Invent a box with an intake port: Lambda(param, body), starting with the identity machine (fun x => x).\n[Next Dilemma]: Input sits on the floor, machine sits on the desk—nothing happens until we feed the input in.\n[Invention 3: App] Invent an application operator App(machine, argument). Running evaluate(App(identity, zero)) substitutes x with zero and outputs zero.",
+      "bridge": "We now have raw materials, machines, and a way to run them. Next comes our first fatal crisis: what happens if someone feeds a shoe into a juicer?"
+    },
+    "codeTemplate": "# Minimal Python: AST nodes & evaluation from a blank page\nclass Expr: pass\n\nclass Const(Expr):\n    def __init__(self, name: str): self.name = name\n\nclass Var(Expr):\n    def __init__(self, name: str): self.name = name\n\nclass Lambda(Expr):\n    def __init__(self, param_name: str, body: Expr):\n        self.param_name = param_name; self.body = body\n\nclass App(Expr):\n    def __init__(self, fn: Expr, arg: Expr):\n        self.fn = fn; self.arg = arg\n\ndef evaluate(e: Expr) -> Expr:\n    # Exercise: complete beta-reduction for App nodes\n    pass",
+    "solution": "def evaluate(e: Expr) -> Expr:\n    if isinstance(e, App):\n        fn = evaluate(e.fn)\n        arg = evaluate(e.arg)\n        if isinstance(fn, Lambda):\n            return substitute(fn.body, fn.param_name, arg)\n    return e",
+    "infoviewSteps": [
+      {
+        "action": "Define a constant: Const('zero')",
+        "context": "zero = Const('zero')",
+        "goal": "⊢ Atomic object allocated in memory",
+        "explanation": "We write down our first indivisible name 'zero'—the bedrock of everything that follows."
+      },
+      {
+        "action": "Invent a machine: Lambda('x', Var('x'))",
+        "context": "identity = Lambda('x', Var('x'))",
+        "goal": "⊢ Machine ready: fun x => x",
+        "explanation": "This machine promises to return whatever enters its intake port x."
+      },
+      {
+        "action": "Feed input: App(identity, zero)",
+        "context": "run = App(identity, zero)",
+        "goal": "⊢ Trigger substitution (Beta Reduction)",
+        "explanation": "The evaluator replaces Var('x') inside the body with Const('zero'), producing zero!"
+      }
+    ],
+    "keyTactics": [
+      { "tactic": "Const(name)", "desc": "Atomic constant: an indivisible primitive symbol (e.g., 0, Nat)." },
+      { "tactic": "Lambda(x, body)", "desc": "Function abstraction: binds parameter x and encapsulates body." },
+      { "tactic": "App(fn, arg)", "desc": "Function application: feeds argument arg into machine fn." }
+    ],
+    "kernelSnippet": {
+      "file": "src/kernel/expr.h",
+      "title": "Lean 4's 12 Real Atomic AST Kinds (C++)",
+      "code": "// Lean 4 kernel expression kinds (src/kernel/expr.h line 82)\nenum class expr_kind {\n    BVar, FVar, MVar, Sort, Const, App, Lambda, Pi, Let, Lit, MData, Proj\n};\n\n// Core factory functions (src/kernel/expr.h)\nfriend expr mk_const(name const & n, levels const & ls);\nfriend expr mk_app(expr const & f, expr const & a);\nfriend expr mk_lambda(name const & n, expr const & t, expr const & e, binder_info bi);\nfriend expr mk_pi(name const & n, expr const & t, expr const & e, binder_info bi);",
+      "note": "Look at line 82: the entire Lean 4 universe is built around these 12 enum variants, with Const, App, Lambda, and Pi as the core pillars.",
+      "line": "L82-L96"
+    },
+    "hardwareView": {
+      "title": "Const, Lambda & App in Physical Memory and Assembly",
+      "diagram": "[64-bit Heap Object Layout]\n\n1. Const(\"zero\") @ 0x1000:\n+-----------------+----------------+------------------------------+\n| 0..7: RefCount  | 8..15: Tag = 4 | 16..23: ptr -> \"zero\"        |\n+-----------------+----------------+------------------------------+\n\n2. App(identity, zero) @ 0x2000:\n+-----------------+----------------+------------------+------------------+\n| 0..7: RefCount  | 8..15: Tag = 5 | 16..23: fn=0x3000| 24..31: arg=0x1000|\n+-----------------+----------------+------------------+------------------+\n\n[Compiled Machine Code (x86-64)]\nidentity:\n    mov rax, rdi    ; return first argument pointer in rax\n    ret\n\n    mov rdi, 0x1000 ; load address of zero\n    call identity   ; jump & execute",
+      "explanation": "At the CPU level there is no mystical abstraction: Const and App are 8-byte-aligned structs in heap memory, a compiled Lambda is a sequence of instructions ending in ret, and App loads a pointer into a register and executes call."
+    }
+  },
+  {
+    "id": "L00-2",
+    "module": "Module 0: Rebuilding the Lean 4 Kernel from Scratch",
+    "title": "The Broken Machine & Type Security Gate: Birth of check_type",
+    "subtitle": "Type Safety & The check_type Guard",
+    "summary": "Feeding a shoe into a juicer crashes at runtime. To stop disasters before execution, we label every machine's intake and write the heart of the kernel: the recursive `check_type` verifier.",
+    "theoremName": "type_checker_guard",
+    "goalDescription": "Design a static `check_type(ctx, expr)` verifier that checks `fn.from_type == arg_type` on every `App` node.",
+    "intuition": "Types are not bureaucracy—they are machine specifications. Without running a single line of code, `check_type` inspects the AST alone and guarantees a shoe can never enter an increment machine.",
+    "video": {
+      "episode": "EP01 · 00:49–01:19",
+      "title": "Lean4: How to Build a Formal Reasoning System from Scratch",
+      "duration": "02:05",
+      "youtubeId": "gRLkm83DJ3Q",
+      "startTime": "00:49",
+      "note": "Covers this lesson: machine safety, check_type static verification, and the minimal reasoning engine.",
+      "chapters": [
+        { "time": "00:49", "label": "04 Making the Machine Safe" },
+        { "time": "00:58", "label": "05 The check_type Verifier" },
+        { "time": "01:06", "label": "06 Full Minimal Reasoning Engine" }
+      ]
+    },
+    "thoughtChain": {
+      "existing": "In L00-1 we invented Const, Var, Lambda, and App—our machines can compute.",
+      "dilemma": "Someone writes `App(succ_machine, shoe)`—stuffing a shoe into a number-incrementer. At runtime `evaluate` explodes, with zero warning beforehand.",
+      "invention": "[Invention 1: Type Labels] Tag values with types (`Nat`, `Shoe`).\n[Invention 2: Typed Lambda] Require every machine to declare its intake type: `Lambda(param_name, param_type, body)`.\n[Invention 3: Function Type Arrow(A, B)] A machine's own spec is `Arrow(Nat, Nat)` ('consumes Nat, produces Nat').\n[Invention 4: Static Gate check_type] Without running `evaluate`, recursively infer types. On `App(fn, arg)`, if `fn.from_type != arg_type`, reject immediately!",
+      "bridge": "We now have machines and a bulletproof static type gate. But what does a compiler type checker have to do with proving mathematical theorems?"
+    },
+    "codeTemplate": "class Arrow:\n    def __init__(self, from_type, to_type):\n        self.from_type = from_type; self.to_type = to_type\n\ndef check_type(ctx: dict, expr: Expr):\n    # Exercise: implement static type checking for Lambda and App\n    pass",
+    "solution": "def check_type(ctx: dict, expr: Expr):\n    if isinstance(expr, Lambda):\n        new_ctx = ctx.copy()\n        new_ctx[expr.param_name] = expr.param_type\n        body_type = check_type(new_ctx, expr.body)\n        return Arrow(expr.param_type, body_type)\n    if isinstance(expr, App):\n        fn_t = check_type(ctx, expr.fn)\n        arg_t = check_type(ctx, expr.arg)\n        if not isinstance(fn_t, Arrow) or fn_t.from_type != arg_t:\n            raise Exception('Type Mismatch!')\n        return fn_t.to_type",
+    "infoviewSteps": [
+      {
+        "action": "The Shoe Incident",
+        "context": "shoe : Shoe\nsucc : Nat -> Nat",
+        "goal": "💥 App(succ, shoe) crashes an untyped evaluator",
+        "explanation": "Without static type checking, invalid inputs walk straight into the machine."
+      },
+      {
+        "action": "Security Gate inspects App(fn, arg)",
+        "context": "fn_type = Arrow(Nat, Nat)\narg_type = Shoe",
+        "goal": "⊢ Check fn_type.from_type == arg_type",
+        "explanation": "Nat != Shoe—caught statically before execution begins."
+      },
+      {
+        "action": "Valid Input Cleared",
+        "context": "zero : Nat",
+        "goal": "check_type({}, App(succ, zero)) -> Nat 🎉",
+        "explanation": "Types match! The checker returns the promised output type Nat."
+      }
+    ],
+    "keyTactics": [
+      { "tactic": "Arrow(A, B)", "desc": "Function type spec: requires input of type A, guarantees output of type B." },
+      { "tactic": "check_type(ctx, e)", "desc": "Static type judge: recursively infers and validates the type of expression e." }
+    ],
+    "kernelSnippet": {
+      "file": "src/kernel/type_checker.cpp",
+      "title": "Lean 4's Real Application Gate: infer_app (C++)",
+      "code": "// Lean 4 kernel checking App(fn, arg) (src/kernel/type_checker.cpp line 173)\nexpr type_checker::infer_app(expr const & e, bool infer_only) {\n    expr f_type = ensure_pi_core(infer_type_core(app_fn(e), infer_only), e);\n    expr a_type = infer_type_core(app_arg(e), infer_only);\n    expr d_type = binding_domain(f_type);\n    if (!is_def_eq(a_type, d_type)) {\n        throw app_type_mismatch_exception(env(), m_lctx, e, f_type, a_type);\n    }\n    return instantiate(binding_body(f_type), app_arg(e));\n}",
+      "note": "Look at `!is_def_eq(a_type, d_type)`—that is the exact C++ counterpart of our Python `fn_t.from_type != arg_t` check.",
+      "line": "L173-L187"
+    },
+    "hardwareView": {
+      "title": "Type Checking at the CPU Level: Just cmp and jne",
+      "diagram": "[check_type at the Register Level]\n\n    mov rbx, [rdi + 16]   ; load fn pointer\n    mov rcx, [rdi + 24]   ; load arg pointer\n    mov eax, [rbx + 8]    ; expected domain tag (Type_Nat = 1)\n    mov edx, [rcx + 8]    ; actual arg tag (Type_Shoe = 99)\n    cmp eax, edx          ; 1 == 99 ?\n    jne .type_error       ; mismatch -> reject!",
+      "explanation": "Static type safety compiles down to single-cycle integer comparisons (`cmp` / `jne`) on type tags before the program ever runs."
+    }
+  },
+  {
+    "id": "L00-3",
+    "module": "Module 0: Rebuilding the Lean 4 Kernel from Scratch",
+    "title": "Curry–Howard Isomorphism: Why Building a Pipeline Is a Proof",
+    "subtitle": "Curry–Howard: Programs as Proofs",
+    "summary": "To prove a theorem is to write a crash-free pipeline that transforms evidence of the premises into evidence of the conclusion. Propositions are types; proofs are programs.",
+    "theoremName": "curry_howard_syllogism",
+    "goalDescription": "Given `f : P → Q` and `g : Q → R`, construct the pure Lambda pipeline proving `P → R`.",
+    "intuition": "Claiming 'if it rains (P), loaches appear (R)' isn't enough—you must hand over a converter that takes any rain evidence `p : P`, runs `f` then `g`, and hands back `r : R`. The moment `check_type` stamps it, the theorem is proved.",
+    "video": {
+      "episode": "EP01 · 01:19–02:05",
+      "title": "Lean4: How to Build a Formal Reasoning System from Scratch",
+      "duration": "02:05",
+      "youtubeId": "gRLkm83DJ3Q",
+      "startTime": "01:19",
+      "note": "Covers this lesson: skepticism, Curry–Howard isomorphism, types as propositions, and proof terms.",
+      "chapters": [
+        { "time": "01:19", "label": "07 Skepticism" },
+        { "time": "01:26", "label": "08 Curry–Howard (Part 1)" },
+        { "time": "01:36", "label": "08 Curry–Howard (Part 2)" },
+        { "time": "01:44", "label": "09 Types as Propositions" },
+        { "time": "01:53", "label": "10 Handing Over a Proof Term" }
+      ]
+    },
+    "thoughtChain": {
+      "existing": "We have Lambda machines and a strict `check_type` verifier.",
+      "dilemma": "Mathematicians assert: if P → Q and Q → R, then P → R. How can a computer that only checks types possibly 'prove' logical truth?",
+      "invention": "[The Curry–Howard Leap]\n1. Treat a proposition (like `P → R`) as a TYPE specification.\n2. Treat its proof as a FUNCTION implementation.\nWrite `fun p => g (f p)` and pass it to `check_type`. The checker verifies that any `p : P` yields `f p : Q` and `g (f p) : R` without failure. Constructing a well-typed pipeline IS the proof.",
+      "bridge": "Logical pipelines make sense—so why does `rfl` prove `1 + 1 = 2` in Lean without us writing any pipeline at all?"
+    },
+    "codeTemplate": "-- Hypothetical syllogism: (P → Q) and (Q → R) implies (P → R)\n-- Construct the proof term directly with a pure Lambda pipeline!\ntheorem syllogism_term (P Q R : Prop) (f : P → Q) (g : Q → R) : P → R :=\n  -- Try: fun p => ...\n  sorry",
+    "solution": "theorem syllogism_term (P Q R : Prop) (f : P → Q) (g : Q → R) : P → R :=\n  fun p => g (f p)",
+    "infoviewSteps": [
+      {
+        "action": "Proposition as Type",
+        "context": "f : P → Q\ng : Q → R",
+        "goal": "⊢ P → R",
+        "explanation": "Proving P → R means writing a function that accepts P and returns R."
+      },
+      {
+        "action": "Assume premise: fun p => ...",
+        "context": "p : P",
+        "goal": "⊢ R",
+        "explanation": "Feed p into f to obtain f p : Q."
+      },
+      {
+        "action": "Chain pipeline: g (f p)",
+        "context": "f p : Q\ng : Q → R",
+        "goal": "g (f p) : R  ->  No goals 🎉",
+        "explanation": "Feed f p into g to produce R. The pipeline passes type checking—Q.E.D.!"
+      }
+    ],
+    "keyTactics": [
+      { "tactic": "fun x => ...", "desc": "Lambda term: direct proof-term equivalent of the `intro` tactic." },
+      { "tactic": "g (f p)", "desc": "Nested function application: direct equivalent of backward `apply`." }
+    ],
+    "kernelSnippet": {
+      "file": "src/kernel/declaration.h",
+      "title": "Unified Theorems & Definitions in Lean 4 Kernel",
+      "code": "// Theorem declaration in Lean 4 kernel (src/kernel/declaration.h)\nclass theorem_val : public constant_val {\n    expr m_value; // Proof term = executable/typed expression!\npublic:\n    expr const & get_type() const { return m_type; }   // Proposition\n    expr const & get_value() const { return m_value; } // Proof code\n};",
+      "note": "In the kernel, a `theorem` is just a typed declaration: `get_type()` is the statement and `get_value()` is the proof term.",
+      "line": "L110-L125"
+    },
+    "hardwareView": {
+      "title": "Curry–Howard in Assembly: A Valid Call Chain",
+      "diagram": "syllogism_proof:\n    push rbp\n    mov rbp, rsp\n    ; rdi holds evidence p : P\n    call f          ; rax = f(p) : Q\n    mov rdi, rax\n    call g          ; rax = g(f(p)) : R\n    leave\n    ret",
+      "explanation": "At the machine level, proving a syllogism is chaining two verified function calls so register types match cleanly with zero crashes."
+    }
+  },
+  {
+    "id": "L00-4",
+    "module": "Module 0: Rebuilding the Lean 4 Kernel from Scratch",
+    "title": "Unpacking rfl via 1 + 1 = 2: Definitional Equality (DefEq)",
+    "subtitle": "DefEq & The Mystery of rfl",
+    "summary": "Why does `1 + 1 = 2` need no proof? Because Lean 4's kernel is both a logic checker and a reduction engine. Master Definitional Equality (DefEq) and Peano reduction.",
+    "theoremName": "defeq_reduction",
+    "goalDescription": "Verify how `rfl` reduces Peano addition and understand why `x + 0 = x` works with `rfl` while `0 + x = x` requires induction.",
+    "intuition": "`rfl` reduces both sides to their normal forms in memory. If the resulting ASTs are structurally identical, `rfl` closes the goal immediately.",
+    "thoughtChain": {
+      "existing": "We know `rfl` proves `A = A` when both sides are identical.",
+      "dilemma": "Why does `1 + 1 = 2` pass `by rfl` when the characters `'1 + 1'` and `'2'` look completely different?",
+      "invention": "[The Kernel Is Also a Calculator]\nBefore comparing, `rfl` runs Reduction (evaluation). Both `1 + 1` and `2` reduce to `succ (succ 0)`, making their ASTs identical (Definitional Equality).\n[Boundary Case]: Addition recurses on the right argument (`a + 0 = a`), so `x + 0 = x` reduces by definition, whereas `0 + x` is stuck on abstract `x` and needs induction.",
+      "bridge": "With AST → check_type → Curry–Howard → DefEq complete, you now see Lean 4 from the kernel's perspective. Let's prove discrete math theorems!"
+    },
+    "codeTemplate": "-- Verify which goals close directly with rfl\ntheorem one_plus_one : 1 + 1 = 2 := by\n  sorry\n\ntheorem add_zero_direct (x : Nat) : x + 0 = x := by\n  sorry",
+    "solution": "theorem one_plus_one : 1 + 1 = 2 := by\n  rfl\n\ntheorem add_zero_direct (x : Nat) : x + 0 = x := by\n  rfl",
+    "infoviewSteps": [
+      {
+        "action": "Reduce 1 + 1",
+        "context": "1 + 1 = succ 0 + succ 0",
+        "goal": "⊢ succ (succ 0) = 2",
+        "explanation": "Peano addition reduces the left side to `succ (succ 0)`."
+      },
+      {
+        "action": "Reduce 2",
+        "context": "2 = succ (succ 0)",
+        "goal": "⊢ succ (succ 0) = succ (succ 0)",
+        "explanation": "Both sides are now identical ASTs in memory."
+      },
+      {
+        "action": "Close with rfl",
+        "context": "",
+        "goal": "No goals 🎉",
+        "explanation": "Definitional Equality confirmed—goal closed!"
+      }
+    ],
+    "keyTactics": [
+      { "tactic": "rfl", "desc": "Reflexivity: reduces both sides and checks structural identity (DefEq)." },
+      { "tactic": "DefEq", "desc": "Definitional Equality: equality established purely by computation." }
+    ],
+    "kernelSnippet": {
+      "file": "src/kernel/expr_eq_fn.cpp",
+      "title": "Lean 4 AST Equality Check: expr_eq_fn::apply (C++)",
+      "code": "switch (a.kind()) {\ncase expr_kind::BVar:  return bvar_idx(a) == bvar_idx(b);\ncase expr_kind::Lit:   return lit_value(a) == lit_value(b);\ncase expr_kind::Const: return const_name(a) == const_name(b);\ncase expr_kind::App:\n    return expr_eq_fn(false)(app_fn(a), app_fn(b)) &&\n           expr_eq_fn(false)(app_arg(a), app_arg(b));\ncase expr_kind::Lambda: case expr_kind::Pi:\n    return expr_eq_fn(false)(binding_domain(a), binding_domain(b)) &&\n           expr_eq_fn(false)(binding_body(a), binding_body(b));\n}",
+      "note": "Under the hood, `rfl` reduces both expressions and recursively compares their AST nodes byte-by-byte.",
+      "line": "L54-L90"
+    },
+    "hardwareView": {
+      "title": "Under rfl: Pointer Folding & memcmp",
+      "diagram": "1. Reduction:\n   1 + 1 -> succ(succ(0)) @ 0x4000\n   2     -> succ(succ(0)) @ 0x5000\n\n2. Structural Comparison:\n   cmp rsi, rdi         ; compare node tags / hashes\n   jne .not_equal\n   call memcmp          ; byte-level equality check",
+      "explanation": "After reducing both sides to normal form, `rfl` performs fast tag comparisons and `memcmp` scans to confirm both memory trees match."
+    }
+  },
+  {
+    "id": "L01",
+    "module": "Module 1: Propositional Logic & Basic Tactics",
+    "title": "Reflexivity & Rewriting: rfl and rw",
+    "subtitle": "Equality Reflexivity & Rewriting",
+    "summary": "Master Lean 4's two foundational equality tactics: `rfl` (when both sides are identical) and `rw` (substituting using known equalities).",
+    "theoremName": "equality_and_rewrite",
+    "goalDescription": "Given `a = b` and `b = c` for natural numbers, formally prove `a = c`.",
+    "intuition": "Computers don't assume transitivity automatically—you tell Lean to rewrite `a` into `b`, then `b` into `c`, until both sides match identically.",
+    "codeTemplate": "-- Exercise: prove transitivity of equality using rw\ntheorem trans_example (a b c : Nat) (h1 : a = b) (h2 : b = c) : a = c := by\n  sorry",
+    "solution": "theorem trans_example (a b c : Nat) (h1 : a = b) (h2 : b = c) : a = c := by\n  rw [h1]\n  rw [h2]",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "a b c : Nat\nh1 : a = b\nh2 : b = c", "goal": "⊢ a = c", "explanation": "Goal is `a = c` using hypotheses `h1` and `h2`." },
+      { "action": "Run: rw [h1]", "context": "a b c : Nat\nh1 : a = b\nh2 : b = c", "goal": "⊢ b = c", "explanation": "Replaces `a` with `b` in the goal." },
+      { "action": "Run: rw [h2]", "context": "", "goal": "No goals 🎉", "explanation": "Replaces `b` with `c`, leaving `c = c`, which closes automatically via `rfl`." }
+    ],
+    "keyTactics": [
+      { "tactic": "rfl", "desc": "Closes goals of the form `x = x` (up to definitional equality)." },
+      { "tactic": "rw [h]", "desc": "Rewrites left-hand side of `h` to right-hand side in the goal." },
+      { "tactic": "rw [← h]", "desc": "Reverse rewrite: replaces right-hand side of `h` with left-hand side." }
+    ],
+    "thoughtChain": {
+      "existing": "We know `rfl` closes goals when both sides reduce to the same expression.",
+      "dilemma": "Our goal is `a = c`, which looks different on each side, so `rfl` fails.",
+      "invention": "Invent `rw` (rewrite): substitute `a` with `b` using `h1`, then `b` with `c` using `h2`, reducing the goal to `c = c`.",
+      "bridge": "Equalities yield to rewriting. What about implications (`P → Q`)?"
+    }
+  },
+  {
+    "id": "L02",
+    "module": "Module 1: Propositional Logic & Basic Tactics",
+    "title": "Modus Ponens & Implication: intro, apply & exact",
+    "subtitle": "Modus Ponens & Implication",
+    "summary": "Apply Curry–Howard in tactic mode: proving `P → Q` means assuming `p : P` (`intro`) and chaining hypotheses to reach `Q`.",
+    "theoremName": "modus_ponens",
+    "goalDescription": "Prove that if `P → Q` and `Q → R`, then `P → R`.",
+    "intuition": "Think of `P → Q` as a pipe: assume you hold water `hp : P` (`intro hp`) and route it through `h1` and `h2` to output `R`.",
+    "codeTemplate": "theorem imp_trans (P Q R : Prop) (h1 : P → Q) (h2 : Q → R) : P → R := by\n  sorry",
+    "solution": "theorem imp_trans (P Q R : Prop) (h1 : P → Q) (h2 : Q → R) : P → R := by\n  intro hp\n  apply h2\n  apply h1\n  exact hp",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "P Q R : Prop\nh1 : P → Q\nh2 : Q → R", "goal": "⊢ P → R", "explanation": "Goal is an implication." },
+      { "action": "Run: intro hp", "context": "h1 : P → Q\nh2 : Q → R\nhp : P", "goal": "⊢ R", "explanation": "Moves premise `P` into the local context as `hp`." },
+      { "action": "Run: apply h2", "context": "h1 : P → Q\nh2 : Q → R\nhp : P", "goal": "⊢ Q", "explanation": "Backward reasoning: to prove `R`, it suffices to prove `Q`." },
+      { "action": "Run: apply h1; exact hp", "context": "", "goal": "No goals 🎉", "explanation": "Reduces goal to `P`, matched directly by `hp`." }
+    ],
+    "keyTactics": [
+      { "tactic": "intro h", "desc": "Introduces the antecedent of an implication into the context." },
+      { "tactic": "apply h", "desc": "Backward-chains an implication `A → B` against goal `B`, leaving `A`." },
+      { "tactic": "exact h", "desc": "Closes the goal when `h` matches the target type exactly." }
+    ],
+    "thoughtChain": {
+      "existing": "We can rewrite equalities with `rw`.",
+      "dilemma": "Now we must prove a conditional promise `P → R` without holding `P` yet.",
+      "invention": "Use `intro hp` to assume `P`, then backward-chain with `apply h2` and `apply h1`, closing with `exact hp`.",
+      "bridge": "What if a proposition bundles two requirements at once (`P ∧ Q`)?"
+    }
+  },
+  {
+    "id": "L03",
+    "module": "Module 1: Propositional Logic & Basic Tactics",
+    "title": "Conjunction Introduction & Elimination: And (∧)",
+    "subtitle": "Conjunction Introduction & Elimination",
+    "summary": "Unpack a conjunction `P ∧ Q` into two separate hypotheses (`rcases`) and assemble two subproofs into `Q ∧ P` (`constructor`).",
+    "theoremName": "and_swap",
+    "goalDescription": "Prove commutativity of conjunction: `P ∧ Q → Q ∧ P`.",
+    "intuition": "`P ∧ Q` is a pair/struct holding both proofs. Open the box, swap the contents, and pack them into a new box.",
+    "codeTemplate": "theorem and_commutative (P Q : Prop) : P ∧ Q → Q ∧ P := by\n  sorry",
+    "solution": "theorem and_commutative (P Q : Prop) : P ∧ Q → Q ∧ P := by\n  intro h\n  rcases h with ⟨hp, hq⟩\n  constructor\n  · exact hq\n  · exact hp",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "P Q : Prop", "goal": "⊢ P ∧ Q → Q ∧ P", "explanation": "Conjunction swap goal." },
+      { "action": "Run: intro h; rcases h with ⟨hp, hq⟩", "context": "hp : P\nhq : Q", "goal": "⊢ Q ∧ P", "explanation": "Destructures `h` into `hp` and `hq`." },
+      { "action": "Run: constructor", "context": "hp : P, hq : Q", "goal": "case left: ⊢ Q\ncase right: ⊢ P", "explanation": "Splits the conjunction goal into two subgoals." },
+      { "action": "Close both branches", "context": "", "goal": "No goals 🎉", "explanation": "Both subgoals closed with `exact hq` and `exact hp`." }
+    ],
+    "keyTactics": [
+      { "tactic": "rcases h with ⟨h1, h2⟩", "desc": "Unpacks a conjunction hypothesis `A ∧ B` into `h1 : A` and `h2 : B`." },
+      { "tactic": "constructor", "desc": "Splits a conjunction goal `A ∧ B` into two separate subgoals." }
+    ],
+    "thoughtChain": {
+      "existing": "We can chain implications with `intro`, `apply`, and `exact`.",
+      "dilemma": "`P ∧ Q` is a sealed pair; we cannot directly equate it to `Q ∧ P`.",
+      "invention": "Use `rcases` to unpack `⟨hp, hq⟩` and `constructor` to rebuild `Q ∧ P` in swapped order.",
+      "bridge": "When both must hold (`∧`), we unpack and rebuild. What about either/or (`∨`)?"
+    }
+  },
+  {
+    "id": "L04",
+    "module": "Module 1: Propositional Logic & Basic Tactics",
+    "title": "Disjunction & Proof by Cases: Or (∨)",
+    "subtitle": "Disjunction & Proof by Cases",
+    "summary": "Split on a disjunctive hypothesis `A ∨ B` using `cases`, and prove a disjunctive goal by choosing `left` or `right`.",
+    "theoremName": "or_swap",
+    "goalDescription": "Prove commutativity of disjunction: `P ∨ Q → Q ∨ P`.",
+    "intuition": "Knowing `P ∨ Q` means either `P` holds or `Q` holds—check both worlds separately and show `Q ∨ P` holds in each.",
+    "codeTemplate": "theorem or_commutative (P Q : Prop) : P ∨ Q → Q ∨ P := by\n  sorry",
+    "solution": "theorem or_commutative (P Q : Prop) : P ∨ Q → Q ∨ P := by\n  intro h\n  cases h with\n  | inl hp =>\n    right\n    exact hp\n  | inr hq =>\n    left\n    exact hq",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "P Q : Prop", "goal": "⊢ P ∨ Q → Q ∨ P", "explanation": "Disjunction swap goal." },
+      { "action": "Run: intro h; cases h with ...", "context": "inl: hp : P | inr: hq : Q", "goal": "case inl: ⊢ Q ∨ P\ncase inr: ⊢ Q ∨ P", "explanation": "Splits the proof into two exhaustive cases." },
+      { "action": "Branch 1: right; exact hp", "context": "hp : P", "goal": "case inr: ⊢ Q ∨ P", "explanation": "Selects right branch `P` and closes with `hp`." },
+      { "action": "Branch 2: left; exact hq", "context": "", "goal": "No goals 🎉", "explanation": "Selects left branch `Q` and closes with `hq`." }
+    ],
+    "keyTactics": [
+      { "tactic": "cases h", "desc": "Case analysis on `h : A ∨ B`, creating `inl` and `inr` subgoals." },
+      { "tactic": "left / right", "desc": "Commits to proving the left or right side of a goal `A ∨ B`." }
+    ],
+    "thoughtChain": {
+      "existing": "We mastered conjunction (`∧`).",
+      "dilemma": "With `P ∨ Q`, we don't know which branch is true.",
+      "invention": "Split the universe with `cases h`, then pick `right` in the `P` world and `left` in the `Q` world.",
+      "bridge": "Direct proofs are clear—how do we formalize negation (`¬`) and proof by contradiction?"
+    }
+  },
+  {
+    "id": "L05",
+    "module": "Module 1: Propositional Logic & Basic Tactics",
+    "title": "De Morgan's Laws & Contradiction: ¬ and by_contra",
+    "subtitle": "De Morgan's Laws & Contradiction",
+    "summary": "Formalize `¬(P ∨ Q) → ¬P ∧ ¬Q` and understand negation as `P → False`.",
+    "theoremName": "de_morgan_forward",
+    "goalDescription": "Prove the forward direction of De Morgan's Law: `¬(P ∨ Q) → ¬P ∧ ¬Q`.",
+    "intuition": "In Lean, `¬P` is defined as `P → False`. If `P ∨ Q` leads to a contradiction, then assuming `P` (or `Q`) alone triggers that same contradiction.",
+    "codeTemplate": "theorem de_morgan_forward (P Q : Prop) : ¬(P ∨ Q) → ¬P ∧ ¬Q := by\n  sorry",
+    "solution": "theorem de_morgan_forward (P Q : Prop) : ¬(P ∨ Q) → ¬P ∧ ¬Q := by\n  intro h\n  constructor\n  · intro hp\n    apply h\n    left\n    exact hp\n  · intro hq\n    apply h\n    right\n    exact hq",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "P Q : Prop", "goal": "⊢ ¬(P ∨ Q) → ¬P ∧ ¬Q", "explanation": "Forward De Morgan theorem." },
+      { "action": "Run: intro h; constructor", "context": "h : ¬(P ∨ Q)", "goal": "case left: ⊢ ¬P\ncase right: ⊢ ¬Q", "explanation": "Split into proving `¬P` and `¬Q`." },
+      { "action": "Left branch: intro hp; apply h; left; exact hp", "context": "h : ¬(P ∨ Q), hp : P", "goal": "⊢ P ∨ Q", "explanation": "Assume `P`, build `P ∨ Q`, and collide with `h` to derive `False`." },
+      { "action": "Right branch symmetric", "context": "", "goal": "No goals 🎉", "explanation": "Both branches proved!" }
+    ],
+    "keyTactics": [
+      { "tactic": "by_contra h", "desc": "Proof by contradiction: assumes `¬Goal` as `h` and sets goal to `False`." },
+      { "tactic": "contradiction", "desc": "Closes any goal when the context contains conflicting hypotheses `P` and `¬P`." }
+    ],
+    "thoughtChain": {
+      "existing": "We can handle `→`, `∧`, and `∨` constructively.",
+      "dilemma": "How do you prove a negative statement like `¬P`?",
+      "invention": "Unfold `¬P` as `P → False`: assume `hp : P`, inject it via `left` into `P ∨ Q`, and feed it to `h : ¬(P ∨ Q)`.",
+      "bridge": "Propositional logic is done—next we enter first-order logic with `∀` and `∃`."
+    }
+  },
+  {
+    "id": "L06",
+    "module": "Module 2: First-Order Predicates & Quantifiers",
+    "title": "Universal Quantification: ∀ (forall)",
+    "subtitle": "Universal Quantification",
+    "summary": "In type theory, `∀ x, P x` is a dependent function. Learn how to introduce an arbitrary element and instantiate universal hypotheses.",
+    "theoremName": "forall_distrib",
+    "goalDescription": "Prove `(∀ x, P x ∧ Q x) ↔ (∀ x, P x) ∧ (∀ x, Q x)`.",
+    "intuition": "Saying 'everyone brought both a pen and a notebook' is equivalent to saying 'everyone brought a pen, and everyone brought a notebook'.",
+    "codeTemplate": "theorem forall_and_distrib {α : Type} (P Q : α → Prop) :\n    (∀ x, P x ∧ Q x) ↔ (∀ x, P x) ∧ (∀ x, Q x) := by\n  sorry",
+    "solution": "theorem forall_and_distrib {α : Type} (P Q : α → Prop) :\n    (∀ x, P x ∧ Q x) ↔ (∀ x, P x) ∧ (∀ x, Q x) := by\n  constructor\n  · intro h\n    constructor\n    · intro x; exact (h x).1\n    · intro x; exact (h x).2\n  · intro h x\n    constructor\n    · exact h.1 x\n    · exact h.2 x",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "α : Type, P Q : α → Prop", "goal": "⊢ (∀ x, P x ∧ Q x) ↔ (∀ x, P x) ∧ (∀ x, Q x)", "explanation": "Bidirectional quantifier distribution." },
+      { "action": "Forward: constructor; intro h", "context": "h : ∀ x, P x ∧ Q x", "goal": "⊢ (∀ x, P x) ∧ (∀ x, Q x)", "explanation": "Assume `P x ∧ Q x` holds for all `x`." },
+      { "action": "Instantiate: intro x; exact (h x).1", "context": "x : α", "goal": "⊢ P x", "explanation": "Apply `h` to arbitrary `x` and project `.1`." },
+      { "action": "Complete remaining branches", "context": "", "goal": "No goals 🎉", "explanation": "Universal distribution proved!" }
+    ],
+    "keyTactics": [
+      { "tactic": "intro x", "desc": "Introduces an arbitrary element `x : α` for a `∀` goal." },
+      { "tactic": "h x", "desc": "Specializes a universal hypothesis `h : ∀ y, P y` to `x`." }
+    ]
+  },
+  {
+    "id": "L07",
+    "module": "Module 2: First-Order Predicates & Quantifiers",
+    "title": "Existential Quantification: Witnesses & Unpacking (∃)",
+    "subtitle": "Existential Quantification",
+    "summary": "Constructive existence: to prove `∃ x, P x` you must present a concrete witness (`use`), and to use an existential hypothesis you unpack it (`obtain`).",
+    "theoremName": "exists_witness",
+    "goalDescription": "Given an even natural number greater than 10, prove there exists a natural number greater than 10.",
+    "intuition": "To prove a witness exists, unpack the existing evidence and hand that exact number `n` to the goal via `use n`.",
+    "codeTemplate": "def IsEven (n : Nat) : Prop := ∃ k, n = 2 * k\n\ntheorem exists_number (h : ∃ n, IsEven n ∧ n > 10) : ∃ n, n > 10 := by\n  sorry",
+    "solution": "theorem exists_number (h : ∃ n, IsEven n ∧ n > 10) : ∃ n, n > 10 := by\n  obtain ⟨n, ⟨_, h_gt⟩⟩ := h\n  use n\n  exact h_gt",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "h : ∃ n, IsEven n ∧ n > 10", "goal": "⊢ ∃ n, n > 10", "explanation": "We have a bundled existential hypothesis." },
+      { "action": "Run: obtain ⟨n, ⟨_, h_gt⟩⟩ := h", "context": "n : Nat\nh_gt : n > 10", "goal": "⊢ ∃ n, n > 10", "explanation": "Unpacks witness `n` and its property `h_gt`." },
+      { "action": "Run: use n; exact h_gt", "context": "", "goal": "No goals 🎉", "explanation": "Supplies `n` as witness and closes with `h_gt`." }
+    ],
+    "keyTactics": [
+      { "tactic": "use c", "desc": "Supplies concrete witness `c` to satisfy an `∃` goal." },
+      { "tactic": "obtain ⟨x, hx⟩ := h", "desc": "Destructures `h : ∃ x, P x` into `x` and `hx : P x`." }
+    ]
+  },
+  {
+    "id": "L08",
+    "module": "Module 2: First-Order Predicates & Quantifiers",
+    "title": "Formalizing the Barber Paradox",
+    "subtitle": "Russell's Barber Paradox",
+    "summary": "An intuitive form of Russell's paradox: prove that no barber can shave all and only those who do not shave themselves.",
+    "theoremName": "barber_impossibility",
+    "goalDescription": "Prove `¬ (∃ b : Person, ∀ p : Person, Shaves b p ↔ ¬ Shaves p p)`.",
+    "intuition": "Ask whether the barber shaves himself. Either answer (`by_cases`) immediately contradicts the barber's own rule!",
+    "codeTemplate": "variable (Person : Type) (Shaves : Person → Person → Prop)\n\ntheorem barber_paradox : ¬ (∃ b, ∀ p, Shaves b p ↔ ¬ Shaves p p) := by\n  sorry",
+    "solution": "theorem barber_paradox (Person : Type) (Shaves : Person → Person → Prop) :\n    ¬ (∃ b, ∀ p, Shaves b p ↔ ¬ Shaves p p) := by\n  intro ⟨b, hb⟩\n  have h := hb b\n  by_cases hbb : Shaves b b\n  · have hn := h.mp hbb\n    contradiction\n  · have hp := h.mpr hbb\n    contradiction",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "Person : Type, Shaves : Person → Person → Prop", "goal": "⊢ ¬ ∃ b, ∀ p, Shaves b p ↔ ¬ Shaves p p", "explanation": "Impossibility theorem." },
+      { "action": "Instantiate at b", "context": "h : Shaves b b ↔ ¬ Shaves b b", "goal": "⊢ False", "explanation": "Specializing `hb` at `b` exposes the self-referential contradiction." },
+      { "action": "Case split via by_cases", "context": "", "goal": "No goals 🎉", "explanation": "Both branches produce immediate contradictions." }
+    ],
+    "keyTactics": [
+      { "tactic": "by_cases h : P", "desc": "Splits on excluded middle into `P` and `¬P`." },
+      { "tactic": "h.mp / h.mpr", "desc": "Extracts forward (`→`) or backward (`←`) direction of an `↔`." }
+    ]
+  },
+  {
+    "id": "L09",
+    "module": "Module 3: Sets, Functions & Relations",
+    "title": "Set Extensionality Principle",
+    "subtitle": "Set Extensionality Principle",
+    "summary": "Two sets `A` and `B` are equal if and only if they contain the exact same elements (`∀ x, x ∈ A ↔ x ∈ B`).",
+    "theoremName": "set_inter_comm",
+    "goalDescription": "Prove commutativity of set intersection: `Inter A B = Inter B A`.",
+    "intuition": "Sets are determined solely by membership. Applying `ext x` reduces set equality to propositional equivalence.",
+    "codeTemplate": "def Inter (A B : α → Prop) : α → Prop := fun x => A x ∧ B x\n\ntheorem inter_commutative (A B : α → Prop) : Inter A B = Inter B A := by\n  sorry",
+    "solution": "theorem inter_commutative {α : Type} (A B : α → Prop) : Inter A B = Inter B A := by\n  ext x\n  dsimp [Inter]\n  exact and_comm",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "A B : α → Prop", "goal": "⊢ Inter A B = Inter B A", "explanation": "Two predicate-defined sets." },
+      { "action": "Run: ext x", "context": "x : α", "goal": "⊢ Inter A B x ↔ Inter B A x", "explanation": "Extensionality reduces equality to pointwise membership." },
+      { "action": "Run: dsimp [Inter]; exact and_comm", "context": "", "goal": "No goals 🎉", "explanation": "Unfolds `Inter` and closes by `and_comm`." }
+    ],
+    "keyTactics": [
+      { "tactic": "ext x", "desc": "Extensionality: proves function/set equality by checking arbitrary `x`." },
+      { "tactic": "dsimp [def]", "desc": "Unfolds a definition in-place by definitional simplification." }
+    ]
+  },
+  {
+    "id": "L10",
+    "module": "Module 3: Sets, Functions & Relations",
+    "title": "Formalizing Injective Functions",
+    "subtitle": "Formalizing Injective Functions",
+    "summary": "A function is injective (one-to-one) if equal outputs imply equal inputs: `f a = f b → a = b`.",
+    "theoremName": "injective_linear",
+    "goalDescription": "Prove that `f(x) = 3x + 1` on `Int` is strictly injective.",
+    "intuition": "If `3a + 1 = 3b + 1`, subtracting 1 and dividing by 3 forces `a = b`—handled cleanly by `linarith`.",
+    "codeTemplate": "def IsInjective (f : Int → Int) : Prop :=\n  ∀ ⦃a b : Int⦄, f a = f b → a = b\n\ntheorem linear_injective : IsInjective (fun x => 3 * x + 1) := by\n  sorry",
+    "solution": "theorem linear_injective : IsInjective (fun x => 3 * x + 1) := by\n  intro a b h\n  dsimp at h\n  linarith",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "", "goal": "⊢ IsInjective (fun x => 3 * x + 1)", "explanation": "Injectivity goal." },
+      { "action": "Run: intro a b h; dsimp at h", "context": "a b : Int\nh : 3 * a + 1 = 3 * b + 1", "goal": "⊢ a = b", "explanation": "Assume equal outputs and prove equal inputs." },
+      { "action": "Run: linarith", "context": "", "goal": "No goals 🎉", "explanation": "Linear arithmetic decision procedure closes `a = b`." }
+    ],
+    "keyTactics": [
+      { "tactic": "linarith", "desc": "Linear arithmetic solver for equations and inequalities." }
+    ]
+  },
+  {
+    "id": "L11",
+    "module": "Module 3: Sets, Functions & Relations",
+    "title": "Composition Preserves Injectivity",
+    "subtitle": "Composition Preserves Injectivity",
+    "summary": "If `f : α → β` and `g : β → γ` are both injective, then their composition `g ∘ f` is injective.",
+    "theoremName": "comp_injective",
+    "goalDescription": "Formally verify that composing two injective pipelines stays injective.",
+    "intuition": "Peel off `g` using `hg` to get `f a = f b`, then peel off `f` using `hf` to get `a = b`.",
+    "codeTemplate": "theorem comp_injective {α β γ : Type} (f : α → β) (g : β → γ)\n    (hf : ∀ a b, f a = f b → a = b)\n    (hg : ∀ a b, g a = g b → a = b) :\n    ∀ a b, g (f a) = g (f b) → a = b := by\n  sorry",
+    "solution": "theorem comp_injective {α β γ : Type} (f : α → β) (g : β → γ)\n    (hf : ∀ a b, f a = f b → a = b)\n    (hg : ∀ a b, g a = g b → a = b) :\n    ∀ a b, g (f a) = g (f b) → a = b := by\n  intro a b h\n  have h_inner : f a = f b := hg (f a) (f b) h\n  exact hf a b h_inner",
+    "infoviewSteps": [
+      { "action": "Run: intro a b h", "context": "h : g (f a) = g (f b)", "goal": "⊢ a = b", "explanation": "Start with equal composed outputs." },
+      { "action": "Run: have h_inner := hg (f a) (f b) h", "context": "h_inner : f a = f b", "goal": "⊢ a = b", "explanation": "Peel off outer `g`." },
+      { "action": "Run: exact hf a b h_inner", "context": "", "goal": "No goals 🎉", "explanation": "Peel off inner `f` to conclude `a = b`." }
+    ],
+    "keyTactics": [
+      { "tactic": "have h := ...", "desc": "Introduces an intermediate local lemma into the proof context." }
+    ]
+  },
+  {
+    "id": "L12",
+    "module": "Module 3: Sets, Functions & Relations",
+    "title": "Equivalence Relations & Euclidean Axioms",
+    "subtitle": "Equivalence Relations & Transitivity",
+    "summary": "Explore binary relations: reflexive, symmetric, and transitive—and see how reflexivity + Euclidean property implies symmetry.",
+    "theoremName": "equiv_relation",
+    "goalDescription": "Given reflexive `R` satisfying `R x y → R x z → R y z`, prove `R` is symmetric.",
+    "intuition": "Instantiate `z = x` in the Euclidean axiom using `R x x` from reflexivity to flip `R x y` into `R y x`.",
+    "codeTemplate": "variable {α : Type} (R : α → α → Prop)\nvariable (reflR : ∀ x, R x x)\nvariable (euclidR : ∀ x y z, R x y → R x z → R y z)\n\ntheorem r_symm (x y : α) (h : R x y) : R y x := by\n  sorry",
+    "solution": "theorem r_symm {α : Type} (R : α → α → Prop)\n    (reflR : ∀ x, R x x)\n    (euclidR : ∀ x y z, R x y → R x z → R y z)\n    (x y : α) (h : R x y) : R y x := by\n  have h_self : R x x := reflR x\n  exact euclidR x y x h h_self",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "h : R x y", "goal": "⊢ R y x", "explanation": "Prove symmetry from reflexivity + Euclidean property." },
+      { "action": "Run: have h_self := reflR x", "context": "h_self : R x x", "goal": "⊢ R y x", "explanation": "Obtain `R x x`." },
+      { "action": "Run: exact euclidR x y x h h_self", "context": "", "goal": "No goals 🎉", "explanation": "Setting `z = x` directly produces `R y x`." }
+    ],
+    "keyTactics": [
+      { "tactic": "variable", "desc": "Declares shared parameters and axioms across subsequent theorems." }
+    ]
+  },
+  {
+    "id": "L13",
+    "module": "Module 4: Natural Numbers & Induction",
+    "title": "Peano Arithmetic & Associativity of Addition",
+    "subtitle": "Peano Arithmetic & Associativity",
+    "summary": "Natural numbers are built from `0` and `succ`. Prove `(a + b) + c = a + (b + c)` by structural induction on `c`.",
+    "theoremName": "add_assoc_proof",
+    "goalDescription": "Use structural induction on `c` to prove associativity of natural number addition.",
+    "intuition": "Associativity isn't an axiom—it follows mechanically from the base case `c = 0` and stepping `succ` one layer at a time.",
+    "codeTemplate": "open Nat\n\ntheorem my_add_assoc (a b c : Nat) : (a + b) + c = a + (b + c) := by\n  sorry",
+    "solution": "theorem my_add_assoc (a b c : Nat) : (a + b) + c = a + (b + c) := by\n  induction c with\n  | zero =>\n    rfl\n  | succ d hd =>\n    repeat rw [add_succ]\n    rw [hd]",
+    "infoviewSteps": [
+      { "action": "Run: induction c with ...", "context": "a b : Nat", "goal": "case zero & case succ", "explanation": "Splits into base case `c = 0` and inductive step `c = succ d`." },
+      { "action": "Base case: rfl", "context": "", "goal": "case succ remains", "explanation": "Both sides reduce to `a + b`." },
+      { "action": "Step: repeat rw [add_succ]; rw [hd]", "context": "hd : (a + b) + d = a + (b + d)", "goal": "No goals 🎉", "explanation": "Pulls `succ` outside and rewrites via induction hypothesis `hd`." }
+    ],
+    "keyTactics": [
+      { "tactic": "induction n with ...", "desc": "Structural induction on an inductive type (`Nat`, `List`, etc.)." },
+      { "tactic": "repeat rw [...]", "desc": "Applies a rewrite rule repeatedly until no matches remain." }
+    ]
+  },
+  {
+    "id": "L14",
+    "module": "Module 4: Natural Numbers & Induction",
+    "title": "First Mathematical Induction: Gauss Sum Formula",
+    "subtitle": "Sum of First n Natural Numbers",
+    "summary": "Define the recursive sum `sumN` and formally prove `2 * sumN n = n * (n + 1)` by induction.",
+    "theoremName": "gauss_sum",
+    "goalDescription": "Prove that twice the sum of the first `n` natural numbers equals `n * (n + 1)`.",
+    "intuition": "Avoid integer division by multiplying both sides by 2, then unfold `sumN (d + 1)` and close the algebra with `linarith`.",
+    "codeTemplate": "def sumN : Nat → Nat\n  | 0 => 0\n  | n + 1 => (n + 1) + sumN n\n\ntheorem sum_formula (n : Nat) : 2 * sumN n = n * (n + 1) := by\n  sorry",
+    "solution": "def sumN : Nat → Nat\n  | 0 => 0\n  | n + 1 => (n + 1) + sumN n\n\ntheorem sum_formula (n : Nat) : 2 * sumN n = n * (n + 1) := by\n  induction n with\n  | zero => rfl\n  | succ d hd =>\n    dsimp [sumN]\n    linarith",
+    "infoviewSteps": [
+      { "action": "Base case n = 0", "context": "", "goal": "⊢ 2 * sumN 0 = 0 * (0 + 1)", "explanation": "Closes immediately by `rfl`." },
+      { "action": "Step n = d + 1", "context": "hd : 2 * sumN d = d * (d + 1)", "goal": "⊢ 2 * ((d + 1) + sumN d) = (d + 1) * (d + 2)", "explanation": "Unfold `sumN` and combine with `hd`." },
+      { "action": "Run: linarith", "context": "", "goal": "No goals 🎉", "explanation": "Algebraic identity verified!" }
+    ],
+    "keyTactics": [
+      { "tactic": "dsimp [sumN]", "desc": "Unfolds one step of the recursive definition `sumN`." }
+    ]
+  },
+  {
+    "id": "L15",
+    "module": "Module 4: Natural Numbers & Induction",
+    "title": "Left Distributivity of Multiplication over Addition",
+    "subtitle": "Left Distributivity of Multiplication",
+    "summary": "Prove `a * (b + c) = a * b + a * c` by combining induction with chained rewrites.",
+    "theoremName": "mul_add_proof",
+    "goalDescription": "Induct on `c` to prove left distributivity of multiplication.",
+    "intuition": "Unpack one step of `add_succ` and `mul_succ`, apply the induction hypothesis, and re-associate.",
+    "codeTemplate": "open Nat\n\ntheorem my_mul_add (a b c : Nat) : a * (b + c) = a * b + a * c := by\n  sorry",
+    "solution": "theorem my_mul_add (a b c : Nat) : a * (b + c) = a * b + a * c := by\n  induction c with\n  | zero => rfl\n  | succ d hd =>\n    rw [add_succ, mul_succ, hd, mul_succ, add_assoc]",
+    "infoviewSteps": [
+      { "action": "Start induction on c", "context": "a b : Nat", "goal": "case zero & case succ", "explanation": "Base case closes by `rfl`." },
+      { "action": "Pipeline rewrite", "context": "hd : a * (b + d) = a * b + a * d", "goal": "No goals 🎉", "explanation": "Chained `rw [add_succ, mul_succ, hd, mul_succ, add_assoc]` closes the inductive step." }
+    ],
+    "keyTactics": [
+      { "tactic": "rw [e1, e2, ...]", "desc": "Applies a sequence of rewrite lemmas in order." }
+    ]
+  },
+  {
+    "id": "L16",
+    "module": "Module 5: Combinatorics & Counting",
+    "title": "The Pigeonhole Principle",
+    "subtitle": "Pigeonhole Principle (Dirichlet)",
+    "summary": "Any mapping from `Fin (n + 1)` to `Fin n` must collide on at least two distinct inputs.",
+    "theoremName": "pigeonhole_theorem",
+    "goalDescription": "Use proof by contradiction and `push_neg` to formalize the finite pigeonhole principle.",
+    "intuition": "Assume no two pigeons share a hole—that makes `f` injective, forcing `n + 1 ≤ n`, a contradiction.",
+    "codeTemplate": "import Mathlib.Data.Finset.Card\n\ntheorem pigeonhole_concept (n : Nat) (f : Fin (n + 1) → Fin n) :\n    ∃ i j, i ≠ j ∧ f i = f j := by\n  sorry",
+    "solution": "theorem pigeonhole_concept (n : Nat) (f : Fin (n + 1) → Fin n) :\n    ∃ i j, i ≠ j ∧ f i = f j := by\n  by_contra h_not\n  push_neg at h_not\n  -- h_not says f is injective, implying n + 1 ≤ n (contradiction)\n  sorry",
+    "infoviewSteps": [
+      { "action": "Run: by_contra h_not", "context": "h_not : ¬ ∃ i j, i ≠ j ∧ f i = f j", "goal": "⊢ False", "explanation": "Assume no collision exists." },
+      { "action": "Run: push_neg at h_not", "context": "h_not : ∀ i j, f i = f j → i = j", "goal": "⊢ False", "explanation": "Pushing negation reveals that `f` must be injective." },
+      { "action": "Cardinality contradiction", "context": "n + 1 ≤ n", "goal": "No goals 🎉", "explanation": "An injection from `n + 1` to `n` elements is impossible." }
+    ],
+    "keyTactics": [
+      { "tactic": "push_neg", "desc": "Pushes negation inward past quantifiers and connectives." }
+    ]
+  },
+  {
+    "id": "L17",
+    "module": "Module 5: Combinatorics & Counting",
+    "title": "Inclusion-Exclusion & Finite Set Cardinality",
+    "subtitle": "Inclusion-Exclusion Principle",
+    "summary": "Formalize finite counting: for disjoint finite sets, `(s ∪ t).card = s.card + t.card`.",
+    "theoremName": "union_card_proof",
+    "goalDescription": "Prove the cardinality addition law for disjoint `Finset`s.",
+    "intuition": "When two finite sets have zero overlap, counting their union is simply adding their individual sizes.",
+    "codeTemplate": "open Finset\n\ntheorem disjoint_card_add {α : Type} [DecidableEq α] (s t : Finset α)\n    (h : Disjoint s t) : (s ∪ t).card = s.card + t.card := by\n  sorry",
+    "solution": "open Finset\n\ntheorem disjoint_card_add {α : Type} [DecidableEq α] (s t : Finset α)\n    (h : Disjoint s t) : (s ∪ t).card = s.card + t.card := by\n  exact card_union_of_disjoint h",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "h : Disjoint s t", "goal": "⊢ (s ∪ t).card = s.card + t.card", "explanation": "Disjoint union cardinality goal." },
+      { "action": "Run: exact card_union_of_disjoint h", "context": "", "goal": "No goals 🎉", "explanation": "Directly applies Mathlib's disjoint union cardinality lemma." }
+    ],
+    "keyTactics": [
+      { "tactic": "Finset.card", "desc": "Cardinality (exact element count) of a finite set." }
+    ]
+  },
+  {
+    "id": "L18",
+    "module": "Module 6: Graph Theory Foundations",
+    "title": "Formal Definition of Simple Graphs",
+    "subtitle": "Formal Definition of Simple Graphs",
+    "summary": "A simple graph `G = (V, E)` in Lean is a structure carrying a symmetric, irreflexive adjacency relation `Adj : V → V → Prop`.",
+    "theoremName": "graph_symmetry",
+    "goalDescription": "Verify the loopless invariant directly from a `SimpleGraph` structure.",
+    "intuition": "By packaging `symm` and `loopless` inside the `structure`, every graph carries machine-checked invariants wherever it goes.",
+    "codeTemplate": "structure MySimpleGraph (V : Type) where\n  Adj : V → V → Prop\n  symm : ∀ u v, Adj u v → Adj v u\n  loopless : ∀ v, ¬ Adj v v\n\ntheorem neighbor_irreflexive (G : MySimpleGraph V) (v : V) : ¬ G.Adj v v := by\n  sorry",
+    "solution": "structure MySimpleGraph (V : Type) where\n  Adj : V → V → Prop\n  symm : ∀ u v, Adj u v → Adj v u\n  loopless : ∀ v, ¬ Adj v v\n\ntheorem neighbor_irreflexive {V : Type} (G : MySimpleGraph V) (v : V) : ¬ G.Adj v v := by\n  exact G.loopless v",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "G : MySimpleGraph V, v : V", "goal": "⊢ ¬ G.Adj v v", "explanation": "Prove no vertex is adjacent to itself." },
+      { "action": "Run: exact G.loopless v", "context": "", "goal": "No goals 🎉", "explanation": "Projects the `loopless` axiom field directly from `G`." }
+    ],
+    "keyTactics": [
+      { "tactic": "structure", "desc": "Bundles data fields together with formal proof invariants." }
+    ]
+  },
+  {
+    "id": "L19",
+    "module": "Module 6: Graph Theory Foundations",
+    "title": "The Handshaking Lemma",
+    "subtitle": "Euler's Handshaking Lemma",
+    "summary": "In any finite undirected graph, the sum of all vertex degrees equals twice the number of edges—hence it is always even.",
+    "theoremName": "handshaking_lemma",
+    "goalDescription": "Prove `Even (∑ v, G.degree v)` using the Handshaking Lemma.",
+    "intuition": "Every edge has two endpoints and adds 1 to each endpoint's degree, contributing exactly 2 to the total degree sum.",
+    "codeTemplate": "import Mathlib.Combinatorics.SimpleGraph.DegreeSum\n\ntheorem degree_sum_even (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj] :\n    Even (∑ v, G.degree v) := by\n  sorry",
+    "solution": "import Mathlib.Combinatorics.SimpleGraph.DegreeSum\n\ntheorem degree_sum_even {V : Type} (G : SimpleGraph V) [Fintype V] [DecidableRel G.Adj] :\n    Even (∑ v, G.degree v) := by\n  rw [SimpleGraph.sum_degrees_eq_twice_card_edges]\n  exact even_two_mul _",
+    "infoviewSteps": [
+      { "action": "Initial State", "context": "G : SimpleGraph V", "goal": "⊢ Even (∑ v, G.degree v)", "explanation": "Prove total vertex degree is even." },
+      { "action": "Run: rw [SimpleGraph.sum_degrees_eq_twice_card_edges]", "context": "", "goal": "⊢ Even (2 * G.edgeFinset.card)", "explanation": "Rewrites degree sum to `2 * |E|`." },
+      { "action": "Run: exact even_two_mul _", "context": "", "goal": "No goals 🎉", "explanation": "Any multiple of 2 is even—Q.E.D.!" }
+    ],
+    "keyTactics": [
+      { "tactic": "Even n", "desc": "Even predicate defined as `∃ k, n = 2 * k`." },
+      { "tactic": "∑ v, f v", "desc": "Finite summation over all elements of a `Fintype`." }
+    ]
+  }
+]

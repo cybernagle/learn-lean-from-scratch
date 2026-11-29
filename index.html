@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code as Proof: Learn Lean 4 from Scratch</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <div class="brand">
+        <div class="brand-mark">λ</div>
+        <div>
+          <h1>Learn Lean from Scratch</h1>
+          <p id="brand-subtitle">CODE AS PROOF · WORKBOOK</p>
+        </div>
+      </div>
+      <div class="nav-stats">
+        <span><span id="stat-mastered-label">Mastered:</span> <b id="stat-completed">0</b> / <span id="stat-total">23</span></span>
+        <span id="stat-percent">0%</span>
+      </div>
+    </div>
+    <nav class="catalog" id="catalog-list" aria-label="Course lessons"></nav>
+    <div class="sidebar-foot">
+      <button class="btn" id="lang-toggle" type="button">中文</button>
+      <button class="btn" id="theme-toggle" type="button">Theme</button>
+      <button class="btn" id="export-btn" type="button">Export</button>
+      <button class="btn" id="import-btn" type="button">Import</button>
+      <input type="file" id="import-file" accept=".json" hidden>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-stage">
+    <div class="top-meta">
+      <span class="meta-tag" id="lesson-module">MODULE 0</span>
+      <div class="top-meta-right">
+        <button class="btn btn-sm" id="copy-link-btn" type="button" title="Copy direct link to this lesson">Copy Link</button>
+        <span class="lesson-index-str" id="lesson-index-str">L00-1 / 23</span>
+      </div>
+    </div>
+
+    <div class="lesson-header">
+      <h2 id="lesson-title">Loading lessons...</h2>
+      <div class="english-sub" id="lesson-english"></div>
+      <p class="summary-lead" id="lesson-summary"></p>
+    </div>
+
+    <!-- Companion YouTube Video Panel -->
+    <section class="video-panel" id="video-panel" style="display:none">
+      <div class="video-header">
+        <span class="video-header-left">
+          <span id="video-header-label">Companion YouTube Video</span>
+          <span class="video-badge" id="video-episode-badge">EP01</span>
+        </span>
+        <div class="video-links" id="video-links"></div>
+      </div>
+      <div class="video-body">
+        <div class="video-embed-wrap" id="video-embed-wrap" style="display:none"></div>
+        <div class="video-meta" id="video-meta"></div>
+      </div>
+    </section>
+
+    <!-- Thought Chain -->
+    <section class="thought-chain" id="thought-chain-panel">
+      <h3 id="thought-chain-title">First-Principles Thought Chain</h3>
+      <div class="chain-steps">
+        <div class="chain-step">
+          <span class="chain-label step-existing" id="chain-label-existing">1. Existing [A]</span>
+          <div class="chain-content" id="chain-existing"></div>
+        </div>
+        <div class="chain-step">
+          <span class="chain-label step-dilemma" id="chain-label-dilemma">2. Dilemma [B]</span>
+          <div class="chain-content" id="chain-dilemma"></div>
+        </div>
+        <div class="chain-step">
+          <span class="chain-label step-invention" id="chain-label-invention">3. Invention [C]</span>
+          <div class="chain-content" id="chain-invention"></div>
+        </div>
+        <div class="chain-step">
+          <span class="chain-label step-bridge" id="chain-label-bridge">4. Bridge</span>
+          <div class="chain-content" id="chain-bridge"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lean 4 Kernel Source Panel -->
+    <section class="kernel-panel" id="kernel-source-panel">
+      <div class="kernel-header">
+        <span style="display:flex;align-items:center;gap:8px">
+          <span id="kernel-header-label">Lean 4 Kernel Source (C++)</span>
+          <a class="kernel-badge" id="kernel-file-link" href="#" target="_blank" rel="noopener noreferrer">src/kernel/expr.h</a>
+        </span>
+        <span style="font:11px var(--mono);color:var(--muted)" id="kernel-title">C++ Source Reference</span>
+      </div>
+      <div class="kernel-body">
+        <pre class="kernel-code"><code id="kernel-code-content"></code></pre>
+        <div class="kernel-note" id="kernel-note-content"></div>
+      </div>
+    </section>
+
+    <!-- Hardware / Machine Code View Panel -->
+    <section class="hardware-panel" id="hardware-panel">
+      <div class="hardware-header">
+        <span style="display:flex;align-items:center;gap:8px">
+          <span id="hardware-header-label">CPU Instructions &amp; Heap Memory Layout</span>
+          <span class="hardware-badge">x86-64 / Heap Layout</span>
+        </span>
+        <span style="font:11px var(--mono);color:var(--app)" id="hardware-title">Machine-Level View</span>
+      </div>
+      <div class="hardware-body">
+        <pre class="hardware-code"><code id="hardware-code-content"></code></pre>
+        <div class="hardware-note" id="hardware-note-content"></div>
+      </div>
+    </section>
+
+    <div class="split-grid">
+      <!-- Left: Editor & Proof Task -->
+      <section class="panel">
+        <div class="panel-header">
+          <span id="editor-header-label">Lean 4 / Kernel Playground</span>
+          <span style="font:11px var(--mono);color:var(--accent)" id="theorem-name">theorem equality</span>
+        </div>
+        <div class="panel-body">
+          <p style="font-size:13px;color:var(--muted);margin:0 0 10px" id="goal-desc"></p>
+          <textarea class="code-area" id="proof-code" spellcheck="false" autocapitalize="off"></textarea>
+          <div style="display:flex;gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap">
+            <button class="btn primary" id="check-proof-btn" type="button">Show Reference Solution</button>
+            <button class="btn" id="reset-code-btn" type="button">Reset Template</button>
+            <button class="btn" id="mark-done-btn" style="margin-left:auto" type="button">Mark as Mastered</button>
+          </div>
+          <div id="solution-box" style="margin-top:14px;padding:12px;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;display:none">
+            <div style="font-size:11px;color:var(--muted);margin-bottom:6px" id="solution-label">Reference Implementation / Proof:</div>
+            <pre style="margin:0;font:12px/1.7 var(--mono);color:var(--accent);white-space:pre-wrap"><code id="solution-code"></code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Infoview Simulator -->
+      <section class="panel">
+        <div class="panel-header">
+          <span id="infoview-header-label">VS Code Infoview / State Machine</span>
+          <span style="font:11px var(--mono);color:var(--muted)">Proof / Engine State</span>
+        </div>
+        <div class="panel-body">
+          <p style="font-size:13px;color:var(--muted);margin:0 0 10px" id="step-action-desc"></p>
+          <div class="infoview-box">
+            <div class="infoview-context" id="infoview-ctx"></div>
+            <div class="infoview-goal" id="infoview-goal"></div>
+          </div>
+          <p style="font-size:12px;color:var(--muted);margin:8px 0 0" id="step-explanation"></p>
+          <div class="step-nav">
+            <button class="btn" id="prev-step-btn" type="button">Prev Step</button>
+            <button class="btn" id="next-step-btn" type="button">Next Step</button>
+            <span class="step-indicator" id="step-counter">Step 1 / 3</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Tactics Breakdown -->
+    <section class="panel" style="margin-bottom:28px">
+      <div class="panel-header">
+        <span id="tactics-header-label">Key Primitives &amp; Tactics</span>
+      </div>
+      <div class="panel-body">
+        <ul class="tactics-list" id="tactics-list"></ul>
+      </div>
+    </section>
+
+    <!-- Notes & Reflection -->
+    <section class="notes-section">
+      <h3 id="notes-header-label">Personal Formalization Notes</h3>
+      <p style="font-size:12px;color:var(--muted);margin:0 0 10px" id="notes-hint-label">
+        Capture insights where intuition meets strict type checking. Saved locally in your browser.
+      </p>
+      <textarea class="notes-area" id="lesson-notes" placeholder="Write down questions, breakthroughs, or proof sketches..."></textarea>
+    </section>
+
+    <!-- Navigation -->
+    <div class="footer-nav">
+      <button class="btn" id="prev-lesson-btn" type="button">← Previous Lesson</button>
+      <span style="font-size:12px;color:var(--muted)" id="footer-hint-label">Follow along with the YouTube videos and practice locally in VS Code or Python.</span>
+      <button class="btn primary" id="next-lesson-btn" type="button">Next Lesson →</button>
+    </div>
+  </main>
+</div>
+
+<script src="./i18n.js"></script>
+<script src="./video.js"></script>
+<script src="./app.js"></script>
+<script src="./main.js"></script>
+</body>
+</html>
