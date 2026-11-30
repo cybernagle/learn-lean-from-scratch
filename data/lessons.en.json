@@ -13,6 +13,7 @@
       "title": "Lean4: How to Build a Formal Reasoning System from Scratch",
       "duration": "02:05",
       "youtubeId": "gRLkm83DJ3Q",
+      "bvid": "BV1aeyjzFEtu",
       "startTime": "00:00",
       "note": "Covers this lesson: Const in memory, Lambda execution space, and App.",
       "chapters": [
@@ -28,8 +29,7 @@
           "time": "00:24",
           "label": "03 First Machine & App"
         }
-      ],
-      "bvid": "BV1aeyjzFEtu"
+      ]
     },
     "thoughtChain": {
       "existing": "All we have is an empty sheet of paper (empty memory).",
