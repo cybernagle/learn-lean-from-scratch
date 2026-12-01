@@ -348,6 +348,47 @@ a:hover{text-decoration:underline}
   border-top:1px solid var(--line);gap:12px;flex-wrap:wrap;
 }
 
+/* Under-development banner, In-Progress badges & Video placeholder */
+.lesson-video-dot{margin-left:0}
+.lesson-wip-tag{
+  font:9.5px var(--mono);color:var(--muted);border:1px solid var(--border-subtle);
+  padding:1px 5px;border-radius:4px;margin-left:auto;flex-shrink:0;letter-spacing:.03em;
+}
+.lesson-item.active .lesson-wip-tag{color:var(--accent);border-color:var(--accent)}
+.dev-banner{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  padding:10px 14px;margin-bottom:20px;
+  background:var(--surface);border:1px solid var(--border-subtle);
+  border-left:2px solid var(--accent);border-radius:6px;
+  font-size:12.5px;color:var(--muted);line-height:1.5;
+}
+.dev-banner-tag{
+  font:10.5px var(--mono);font-weight:700;letter-spacing:.05em;
+  color:var(--accent);background:var(--soft);border:1px solid var(--accent);
+  padding:2px 7px;border-radius:4px;flex-shrink:0;
+}
+.top-meta-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.status-pill{
+  font:11px var(--mono);color:var(--app);letter-spacing:.04em;text-transform:uppercase;
+  background:var(--fill-app);border:1px solid var(--app);padding:3px 8px;border-radius:4px;
+}
+.video-placeholder{
+  position:relative;width:100%;aspect-ratio:16/9;max-height:240px;
+  border-radius:6px;border:1px dashed var(--border-subtle);
+  background:repeating-linear-gradient(45deg,rgba(255,255,255,0.02) 0 12px,transparent 12px 24px),var(--code-bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:24px;gap:8px;
+}
+html[data-theme="light"] .video-placeholder{
+  background:repeating-linear-gradient(45deg,rgba(28,28,30,0.025) 0 12px,transparent 12px 24px),var(--code-bg);
+}
+.video-placeholder-eyebrow{
+  font:11px var(--mono);letter-spacing:.08em;color:var(--accent);
+  background:var(--soft);border:1px solid var(--accent);padding:2px 9px;border-radius:4px;
+}
+.video-placeholder-title{font-size:15px;font-weight:600;color:var(--ink);max-width:560px}
+.video-placeholder-note{font-size:12.5px;color:var(--muted);max-width:520px;line-height:1.6}
+
 @media(max-width:960px){
   .app{grid-template-columns:1fr}
   .sidebar{display:none}

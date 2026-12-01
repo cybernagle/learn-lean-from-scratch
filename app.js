@@ -113,6 +113,11 @@ function renderCatalog() {
     btn.appendChild(badge);
     btn.appendChild(label);
 
+    const wipTag = document.createElement('span');
+    wipTag.className = 'lesson-wip-tag';
+    wipTag.textContent = t('catalogWip');
+    btn.appendChild(wipTag);
+
     if (hasVideo) {
       const vDot = document.createElement('span');
       vDot.className = 'lesson-video-dot';

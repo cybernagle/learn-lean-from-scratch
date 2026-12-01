@@ -88,12 +88,36 @@ function renderVideoPanel(lesson) {
   const v = getLessonVideo(lesson);
   const hasYoutube = !!(v && (v.youtubeId || v.youtubeUrl));
   const hasBilibili = !!(v && (v.bvid || v.bilibiliUrl));
+  panel.style.display = 'block';
+
+  const linksEl = document.getElementById('video-links');
+  const embedWrap = document.getElementById('video-embed-wrap');
+  const metaEl = document.getElementById('video-meta');
+  clearElement(linksEl);
+  clearElement(embedWrap);
+  clearElement(metaEl);
+
   if (!v || (!hasYoutube && !hasBilibili)) {
-    panel.style.display = 'none';
+    document.getElementById('video-episode-badge').textContent = t('videoPlaceholderBadge');
+    embedWrap.style.display = 'none';
+    const ph = document.createElement('div');
+    ph.className = 'video-placeholder';
+    const eyebrow = document.createElement('span');
+    eyebrow.className = 'video-placeholder-eyebrow';
+    eyebrow.textContent = t('videoPlaceholderEyebrow');
+    const title = document.createElement('div');
+    title.className = 'video-placeholder-title';
+    title.textContent = lesson.id + ' · ' + lesson.title;
+    const note = document.createElement('div');
+    note.className = 'video-placeholder-note';
+    note.textContent = t('videoPlaceholderNote');
+    ph.appendChild(eyebrow);
+    ph.appendChild(title);
+    ph.appendChild(note);
+    metaEl.appendChild(ph);
     return;
   }
 
-  panel.style.display = 'block';
   document.getElementById('video-episode-badge').textContent = v.episode || lesson.id;
 
   const platform = getPreferredPlatform(v);
@@ -103,9 +127,6 @@ function renderVideoPanel(lesson) {
   const baseBiliUrl = v.bilibiliUrl || (v.bvid ? 'https://www.bilibili.com/video/' + encodeURIComponent(v.bvid) : '');
   const activeBaseUrl = platform === 'bilibili' ? baseBiliUrl : baseYtUrl;
   const watchUrl = buildExternalVideoUrl(activeBaseUrl, startSec, platform);
-
-  const linksEl = document.getElementById('video-links');
-  clearElement(linksEl);
 
   if (hasYoutube && hasBilibili) {
     const tabs = document.createElement('div');
@@ -151,8 +172,6 @@ function renderVideoPanel(lesson) {
     linksEl.appendChild(watchLink);
   }
 
-  const embedWrap = document.getElementById('video-embed-wrap');
-  clearElement(embedWrap);
   let iframe = null;
   if (platform === 'bilibili' && v.bvid) {
     embedWrap.style.display = 'block';
@@ -171,9 +190,6 @@ function renderVideoPanel(lesson) {
   } else {
     embedWrap.style.display = 'none';
   }
-
-  const metaEl = document.getElementById('video-meta');
-  clearElement(metaEl);
   if (v.title || v.note) {
     const p = document.createElement('div');
     p.textContent = [v.title, v.duration ? '(' + v.duration + ')' : '', v.note].filter(Boolean).join(' · ');

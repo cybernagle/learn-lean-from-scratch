@@ -1,35 +1,41 @@
-# YouTube 视频与交互关卡联动规范
+# Video & Interactive Lesson Sync Specification
 
-每期 YouTube 视频与 `data/lessons.json` 中的一个或多个关卡（`id`）一一对应，形成「看视频建立直觉 → 点简介链接进关卡动手推演 → 在网页里点时间戳回看对应片段」的闭环。
+English | [简体中文](README.zh-CN.md)
 
-## 在 `data/lessons.json` 中挂载 YouTube 视频
+Each video episode maps to one or more lesson IDs in `data/lessons.en.json` and `data/lessons.json`, creating a closed loop: **watch the video for intuition → open the lesson link in the description to practice → click chapter timestamps on the page to jump back to key moments**.
 
-在任意关卡对象里加上可选的 `video` 字段，页面就会自动渲染「配套 YouTube 精讲视频」卡片，并在左侧目录标出 `▶` 标记：
+## Binding Videos in `data/lessons.en.json` / `data/lessons.json`
+
+Add an optional `video` object to any lesson to render the **Companion Video** panel and display a `▶` indicator in the sidebar:
 
 ```json
 "video": {
-  "episode": "EP01",
-  "title": "白纸上的创世四构件：为什么 4 个节点就能撑起整个 Lean 4？",
-  "duration": "08:30",
-  "youtubeId": "YOUR_YOUTUBE_VIDEO_ID",
-  "note": "建议先看 00:00–04:20 建立 AST 直觉，再回来补全下方 Python 求值函数。",
+  "episode": "EP01 · 00:00–00:49",
+  "title": "Lean4: How to Build a Formal Reasoning System from Scratch",
+  "duration": "02:05",
+  "youtubeId": "gRLkm83DJ3Q",
+  "bvid": "BV1aeyjzFEtu",
+  "startTime": "00:00",
+  "note": "Covers this lesson: Const in memory, Lambda execution space, and App.",
   "chapters": [
-    { "time": "00:00", "label": "白纸与 Const" },
-    { "time": "02:15", "label": "Lambda 与 App" },
-    { "time": "05:40", "label": "C++ expr.h 与堆内存布局" }
+    { "time": "00:00", "label": "01 Memory & Constants" },
+    { "time": "00:10", "label": "02 Execution Space (Lambda)" },
+    { "time": "00:24", "label": "03 First Machine & App" }
   ]
 }
 ```
 
-- 填写 `youtubeId` 后，页面会自动嵌入 YouTube 播放器，点击任意章节时间戳芯片即可直接在播放器内跳到对应秒数播放。
-- 如果只想挂外链不嵌播放器，可只填 `youtubeUrl`。
+- **`youtubeId` / `bvid`**: Providing both enables the **YouTube | Bilibili** switcher in the player header (persisted in `localStorage`; defaults to YouTube in English and Bilibili in Chinese).
+- **`startTime`**: Optional `MM:SS` offset used when opening the lesson so playback starts at the relevant segment.
+- **`chapters`**: Clicking any chapter chip seeks the embedded player directly to that timestamp.
+- **`youtubeUrl` / `bilibiliUrl`**: If you only want external links without an embedded player, provide URLs instead of IDs.
 
-## YouTube 简介直达链接
+## Direct Lesson Anchors for Video Descriptions
 
-- 模块 0（内核创世）：`#L00-1`、`#L00-2`、`#L00-3`、`#L00-4`
-- 模块 1（命题逻辑）：`#L01` – `#L05`
-- 模块 2（谓词与量词）：`#L06` – `#L08`
-- 模块 3（集合与函数）：`#L09` – `#L12`
-- 模块 4（自然数与归纳）：`#L13` – `#L15`
-- 模块 5（组合与计数）：`#L16` – `#L17`
-- 模块 6（图论基础）：`#L18` – `#L19`
+- Module 0 (Kernel from Scratch): `#L00-1`, `#L00-2`, `#L00-3`, `#L00-4`
+- Module 1 (Propositional Logic): `#L01` – `#L05`
+- Module 2 (Predicates & Quantifiers): `#L06` – `#L08`
+- Module 3 (Sets, Functions & Relations): `#L09` – `#L12`
+- Module 4 (Natural Numbers & Induction): `#L13` – `#L15`
+- Module 5 (Combinatorics & Counting): `#L16` – `#L17`
+- Module 6 (Graph Theory Foundations): `#L18` – `#L19`

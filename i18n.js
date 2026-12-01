@@ -22,6 +22,13 @@ const I18N = {
     platformYoutube: 'YouTube',
     platformBilibili: 'Bilibili',
     videoTooltip: 'Companion video available',
+    devBannerTag: 'UNDER DEVELOPMENT',
+    devBannerText: 'This interactive workbook is actively under development. Chapters, proof walkthroughs, and companion videos are being rolled out progressively.',
+    statusInProgress: 'IN PROGRESS',
+    catalogWip: 'WIP',
+    videoPlaceholderBadge: 'IN PRODUCTION',
+    videoPlaceholderEyebrow: 'VIDEO WALKTHROUGH · COMING SOON',
+    videoPlaceholderNote: 'The companion video for this lesson is currently in production. Explore the thought chain and playground below in the meantime.',
     thoughtChainTitle: 'First-Principles Thought Chain',
     stepExisting: '1. Existing [A]',
     stepDilemma: '2. Dilemma [B]',
@@ -87,6 +94,13 @@ const I18N = {
     platformYoutube: 'YouTube',
     platformBilibili: 'Bilibili',
     videoTooltip: '含配套精讲视频',
+    devBannerTag: '持续建设中',
+    devBannerText: '本交互式学习站点正在持续开发中，各章节内容、证明推演与配套精讲视频正在陆续上线。',
+    statusInProgress: '编写中',
+    catalogWip: '进行中',
+    videoPlaceholderBadge: '视频制作中',
+    videoPlaceholderEyebrow: '配套精讲视频 · 即将上线',
+    videoPlaceholderNote: '本关配套精讲视频正在制作中。你可以先阅读下方认知推导链条，并在演练区动手练习。',
     thoughtChainTitle: '认知推导链条（从 0 发明本关概念）',
     stepExisting: '1. 已有概念 [A]',
     stepDilemma: '2. 遭遇困境 [B]',
@@ -153,6 +167,9 @@ function applyStaticTranslations() {
 
   setText('brand-subtitle', 'brandSubtitle');
   setText('stat-mastered-label', 'statMastered');
+  setText('dev-banner-tag', 'devBannerTag');
+  setText('dev-banner-text', 'devBannerText');
+  setText('lesson-status-badge', 'statusInProgress');
   setText('theme-toggle', 'themeToggle');
   setText('lang-toggle', 'langToggle');
   setText('export-btn', 'exportBtn');
