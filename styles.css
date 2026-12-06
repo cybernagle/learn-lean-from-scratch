@@ -87,16 +87,12 @@ body {
   flex-direction: column;
 }
 
-.brand-mark {
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 4px;
-  background: rgba(201, 168, 106, 0.14);
-  border: 1px solid var(--gold);
-  color: var(--gold);
-  font: 700 15px/1 var(--mono);
+.brand-logo {
+  width: 30px;
+  height: 30px;
+  display: block;
+  border-radius: 6px;
+  flex-shrink: 0;
 }
 
 .brand h1 {
