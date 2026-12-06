@@ -4,6 +4,7 @@ import { createStudioEnvironment } from "../assets/pipeline/studio.js";
 import { globalUniforms } from "../assets/pipeline/uniforms.js";
 import { UI_STRINGS, getInitialLang, setStoredLang } from "./i18n.mjs";
 import { FLOORS, MACHINES, MACHINE_LIST, SERIES_VIDEOS, OVERVIEW_INFO } from "./machines.mjs";
+import { CODE_SNIPPETS } from "./snippets.mjs";
 import { buildFactoryScene } from "./factory-scene.mjs";
 import { SPECIMENS, SPECIMEN_MAP, resetFactoryState } from "./specimens.mjs";
 
@@ -450,25 +451,86 @@ export function bootFactoryApp() {
   const elInspector = document.getElementById("inspector");
   const elInspectorBody = document.getElementById("inspector-body");
   const elHint = document.getElementById("controls-hint");
+  const elCodeModal = document.getElementById("code-modal");
+  const elCodeModalBackdrop = document.getElementById("code-modal-backdrop");
+  const elCodeModalTitle = document.getElementById("code-modal-title");
+  const elCodeModalMeta = document.getElementById("code-modal-meta");
+  const elCodeModalCode = document.getElementById("code-modal-code");
+  const elCodeModalCopy = document.getElementById("code-modal-copy");
+  const elCodeModalGh = document.getElementById("code-modal-gh");
+  const elCodeModalClose = document.getElementById("code-modal-close");
+  let activeModalCode = "";
+
+  function escapeHtml(str) {
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
 
   function tStr(key) {
     return UI_STRINGS[lang][key] || UI_STRINGS.en[key] || key;
   }
 
-  function renderSourcesHtml(sources) {
-    if (!sources || !sources.length) return "";
-    const links = sources
+  function openCodeModal(snippetKey, primaryUrl) {
+    const sn = CODE_SNIPPETS[snippetKey];
+    if (!sn) return;
+    activeModalCode = sn.code;
+    elCodeModalTitle.textContent = sn.file;
+    elCodeModalMeta.textContent = `${sn.lines} · ${sn.lang.toUpperCase()}`;
+    elCodeModalCode.textContent = sn.code;
+    elCodeModalCopy.textContent = tStr("btnCopyCode");
+    elCodeModalGh.textContent = tStr("btnOpenGithub");
+    if (primaryUrl) {
+      elCodeModalGh.href = primaryUrl;
+      elCodeModalGh.style.display = "inline-flex";
+    } else {
+      elCodeModalGh.style.display = "none";
+    }
+    elCodeModal.classList.add("open");
+    elCodeModal.setAttribute("aria-hidden", "false");
+  }
+
+  function closeCodeModal() {
+    elCodeModal.classList.remove("open");
+    elCodeModal.setAttribute("aria-hidden", "true");
+  }
+
+  elCodeModalBackdrop.onclick = closeCodeModal;
+  elCodeModalClose.onclick = closeCodeModal;
+  elCodeModalCopy.onclick = () => {
+    if (navigator.clipboard && activeModalCode) {
+      navigator.clipboard.writeText(activeModalCode).then(() => {
+        elCodeModalCopy.textContent = tStr("btnCopied");
+        setTimeout(() => { elCodeModalCopy.textContent = tStr("btnCopyCode"); }, 1400);
+      }).catch(() => {});
+    }
+  };
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && elCodeModal.classList.contains("open")) closeCodeModal();
+  });
+
+  function renderSourcesHtml(sources, snippetKey) {
+    const sn = CODE_SNIPPETS[snippetKey];
+    const links = (sources || [])
       .map((s) => {
         if (s.url) {
           return `<a class="source-link" href="${s.url}" target="_blank" rel="noopener noreferrer"><span>${s.label}</span><span class="ext-arrow">↗</span></a>`;
         }
-        return `<button type="button" class="source-link" data-copy-path="${s.path}" title="Copy path"><span>${s.label}</span><span class="ext-arrow">${s.kind === "tree" ? "dir" : "file"}</span></button>`;
+        return `<span class="source-link"><span>${s.label}</span></span>`;
       })
       .join("");
+    const codeBlock = sn
+      ? `<div class="code-inline-wrap">
+           <div class="code-inline-bar">
+             <span class="code-inline-meta">${escapeHtml(sn.lines)}</span>
+             <button type="button" class="code-expand-btn" data-snippet="${snippetKey}">${tStr("btnExpandCode")}</button>
+           </div>
+           <pre class="code-inline"><code>${escapeHtml(sn.code)}</code></pre>
+         </div>`
+      : "";
     return `
       <div class="ins-block">
         <div class="ins-label">${tStr("labelSource")}</div>
         <div class="source-list">${links}</div>
+        ${codeBlock}
       </div>
     `;
   }
@@ -599,11 +661,14 @@ export function bootFactoryApp() {
           <div class="ins-label">${tStr("labelMachines")}</div>
           <div class="quick-machines">${machineButtons}</div>
         </div>
-        ${renderSourcesHtml(OVERVIEW_INFO.sources)}
+        ${renderSourcesHtml(OVERVIEW_INFO.sources, "overview")}
         ${renderVideosHtml(OVERVIEW_INFO.videoIds)}
       `;
       elInspectorBody.querySelectorAll(".quick-machine").forEach((b) => {
         b.onclick = () => selectMachine(b.dataset.mid, true);
+      });
+      elInspectorBody.querySelectorAll(".code-expand-btn").forEach((b) => {
+        b.onclick = () => openCodeModal(b.dataset.snippet, OVERVIEW_INFO.sources[0]?.url);
       });
       return;
     }
@@ -633,7 +698,7 @@ export function bootFactoryApp() {
         <div class="ins-label">${tStr("labelKernel")}</div>
         <p>${copy.kernel}</p>
       </div>
-      ${renderSourcesHtml(m.sources)}
+      ${renderSourcesHtml(m.sources, m.id)}
       ${renderVideosHtml(m.videoIds)}
       <div class="ins-actions">
         <button type="button" class="ctrl-btn primary" id="ins-focus-btn">${tStr("btnFocus")}</button>
@@ -642,6 +707,9 @@ export function bootFactoryApp() {
     `;
     document.getElementById("ins-focus-btn").onclick = () => selectMachine(m.id, true);
     document.getElementById("ins-home-btn").onclick = () => goHome(false);
+    elInspectorBody.querySelectorAll(".code-expand-btn").forEach((b) => {
+      b.onclick = () => openCodeModal(b.dataset.snippet, m.sources?.[0]?.url);
+    });
   }
 
   function renderAllText() {

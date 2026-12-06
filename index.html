@@ -53,6 +53,25 @@
     Click Component to Zoom · Left-drag Orbit · Right-drag Pan · Scroll Zoom
   </div>
 
+  <!-- In-page Source Code Viewer Modal -->
+  <div class="code-modal" id="code-modal" aria-hidden="true">
+    <div class="code-modal-backdrop" id="code-modal-backdrop"></div>
+    <div class="code-modal-dialog" role="dialog" aria-modal="true">
+      <div class="code-modal-head">
+        <div>
+          <div class="code-modal-title" id="code-modal-title">src/kernel/expr.h</div>
+          <div class="code-modal-meta" id="code-modal-meta">Lean 4 Kernel Source</div>
+        </div>
+        <div class="code-modal-actions">
+          <button type="button" class="ctrl-btn" id="code-modal-copy">Copy</button>
+          <a class="ctrl-btn primary" id="code-modal-gh" href="#" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a>
+          <button type="button" class="ctrl-btn" id="code-modal-close">✕</button>
+        </div>
+      </div>
+      <pre class="code-modal-pre"><code id="code-modal-code"></code></pre>
+    </div>
+  </div>
+
   <script type="module">
     import { bootFactoryApp } from "./src/app.mjs";
     bootFactoryApp();
