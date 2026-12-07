@@ -1,0 +1,64 @@
+/* =====================================================================
+   Matte Hardware Dark & Warm Paper Light — UI Token Single Source of Truth
+   原则：降饱和 · 零发光 (BLOOM 0%) · 填充度控状态 · 双世界镜像 · 平铺无悬浮窗
+   ===================================================================== */
+
+:root {
+  /* 1. 基础画布 Token (暗色硬件示波器 · 默认) */
+  --bg-canvas: #161618;
+  --bg-surface: #1F2024;
+  --bg-elevated: #272930;
+  --border-subtle: #2E3038;
+  --border-strong: #464A58;
+  --text-primary: #E6E6E8;
+  --text-muted: #7A7E8C;
+
+  /* 2. 核心实体语义 Token (低饱和工业仪器色) */
+  --accent-const: #5B82A6;        /* 雾霾蓝：Const / Expr.lit */
+  --accent-lambda: #5A9377;       /* 灰松绿：Lambda / whnf / .zero / OK */
+  --accent-app: #C7824E;          /* 陶土橙：App / + / .succ */
+  --accent-error: #9E5A54;        /* 氧化铁锈（新版收敛）：Exception / Stuck */
+  --accent-proof: #C9A86A;        /* 哑光香槟金：Eq.refl / 证毕 */
+
+  /* 3. 执行态微填充 (15% 常规 / 8% 扫描与示波器异常) */
+  --fill-const: rgba(91, 130, 166, 0.14);
+  --fill-lambda: rgba(90, 147, 119, 0.14);
+  --fill-app: rgba(199, 130, 78, 0.14);
+  --fill-proof: rgba(201, 168, 106, 0.15);
+  --accent-error-subtle: rgba(158, 90, 84, 0.08);
+  --scan-fill: rgba(91, 130, 166, 0.08);
+
+  /* 4. 暖纸白双世界 Token */
+  --paper-bg: #F4F3EF;
+  --paper-surface: #EAE8E1;
+  --paper-border: #D5D2C8;
+  --paper-ink: #1C1C1E;
+  --paper-muted: #6C6A64;
+
+  /* 5. 排版与刻度 */
+  --font-mono: "JetBrains Mono", "SF Mono", "Fira Code", ui-monospace, Menlo, monospace;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+}
+
+/* 暖纸白双世界模式（一键切换全站 + 3D 渲染管线同步响应） */
+:root[data-theme="paper"] {
+  --bg-canvas: #F4F3EF;
+  --bg-surface: #EAE8E1;
+  --bg-elevated: #E1DED4;
+  --border-subtle: #D5D2C8;
+  --border-strong: #B8B4A8;
+  --text-primary: #1C1C1E;
+  --text-muted: #6C6A64;
+
+  --accent-const: #3B648A;
+  --accent-lambda: #3A7257;
+  --accent-app: #A86332;
+  --accent-error: #8C4842;
+  --accent-proof: #9A7938;
+
+  --fill-const: rgba(59, 100, 138, 0.12);
+  --fill-lambda: rgba(58, 114, 87, 0.12);
+  --fill-app: rgba(168, 99, 50, 0.12);
+  --fill-proof: rgba(154, 121, 56, 0.14);
+  --accent-error-subtle: rgba(140, 72, 66, 0.08);
+}

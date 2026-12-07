@@ -1,80 +1,665 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN" data-theme="dark">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Learn Lean 4 · Interactive 3D Kernel Factory</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Learn Lean 4 · RFL 精密概念观察仪</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="shortcut icon" href="./favicon.svg" />
   <link rel="apple-touch-icon" href="./favicon.svg" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./tokens.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 平铺网格布局（零悬浮窗、零遮挡、严丝合缝） */
+    .shell {
+      display: grid;
+      grid-template-rows: 46px 1fr 54px;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* 1. 顶部固定仪器状态栏 */
+    .top-rail {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .brand strong { color: var(--text-primary); font-weight: 600; }
+    .step-badge {
+      padding: 2px 8px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 3px;
+      color: var(--text-primary);
+      background: var(--bg-canvas);
+    }
+    .status-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      border: 1px solid var(--border-subtle);
+      letter-spacing: 0.05em;
+    }
+    .status-tag.sem-const  { color: var(--accent-const);  border-color: var(--accent-const);  background: var(--fill-const); }
+    .status-tag.sem-lambda { color: var(--accent-lambda); border-color: var(--accent-lambda); background: var(--fill-lambda); }
+    .status-tag.sem-app    { color: var(--accent-app);    border-color: var(--accent-app);    background: var(--fill-app); }
+    .status-tag.sem-proof  { color: var(--accent-proof);  border-color: var(--accent-proof);  background: var(--fill-proof); }
+    .status-tag.sem-error  { color: var(--accent-error);  border: 1px dashed var(--accent-error); background: var(--accent-error-subtle); }
+
+    .controls-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      padding: 0 7px 0 6px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      user-select: none;
+    }
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+      white-space: nowrap;
+    }
+    .seg-btn:hover { color: var(--text-primary); }
+    .seg-btn.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* 2. 中央双栏平铺工作区：左 396px 长文与代码检验栏 | 右 1fr 锁定焦点 3D 视口 */
+    .workspace {
+      display: grid;
+      grid-template-columns: 404px 1fr;
+      min-height: 0;
+    }
+
+    .editorial-pane {
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 24px 24px 20px;
+      gap: 18px;
+    }
+    .ch-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .ch-title {
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+      margin-top: 6px;
+      color: var(--text-primary);
+    }
+    .ch-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 14px;
+      line-height: 1.72;
+      color: var(--text-primary);
+      opacity: 0.9;
+    }
+
+    /* Lean 4 交互式代码块（悬停高亮对应 3D 零件） */
+    .pane-section-title {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .code-block {
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 5px;
+      padding: 10px 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.75;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .code-line {
+      display: flex;
+      gap: 10px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      border-left: 2px solid transparent;
+      color: var(--text-muted);
+      cursor: default;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+    .code-line.interactive { cursor: pointer; }
+    .code-line.interactive:hover { background: var(--bg-elevated); color: var(--text-primary); }
+    .code-line .ln { opacity: 0.45; user-select: none; min-width: 18px; }
+    .code-line .txt { white-space: pre-wrap; word-break: break-word; }
+    .code-line.tone-normal { color: var(--text-primary); }
+    .code-line.tone-const  { color: var(--text-primary); border-left-color: var(--accent-const); }
+    .code-line.tone-lambda { color: var(--text-primary); border-left-color: var(--accent-lambda); }
+    .code-line.tone-app    { color: var(--text-primary); border-left-color: var(--accent-app); }
+    .code-line.tone-proof  { color: var(--accent-proof); border-left-color: var(--accent-proof); }
+    .code-line.tone-const.is-active  { background: var(--fill-const); }
+    .code-line.tone-lambda.is-active { background: var(--fill-lambda); }
+    .code-line.tone-app.is-active    { background: var(--fill-app); }
+    .code-line.tone-proof.is-active  { background: var(--fill-proof); }
+    /* 新版示波器异常态代码行：1px dashed 氧化铁锈 + 3px 左实线 + 8% 极微底色 */
+    .code-line.tone-error {
+      color: var(--text-primary);
+      background: var(--accent-error-subtle);
+      border: 1px dashed var(--accent-error);
+      border-left: 3px solid var(--accent-error);
+    }
+
+    /* 双态实体索引表（文字 ⇄ 3D 双向联动） */
+    .entity-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .entity-row {
+      display: grid;
+      grid-template-columns: 10px 1fr auto;
+      align-items: start;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .entity-row:hover { border-color: var(--border-strong); background: var(--bg-elevated); }
+    .entity-row.sem-error { border-style: dashed; border-color: var(--accent-error); }
+    .entity-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      margin-top: 5px;
+    }
+    .sem-const  .entity-dot { background: var(--accent-const); }
+    .sem-lambda .entity-dot { background: var(--accent-lambda); }
+    .sem-app    .entity-dot { background: var(--accent-app); }
+    .sem-error  .entity-dot { background: var(--accent-error); }
+    .sem-proof  .entity-dot { background: var(--accent-proof); }
+    .sem-paper  .entity-dot { background: var(--paper-surface); border: 1px solid var(--text-muted); }
+    .sem-structure .entity-dot { background: var(--text-muted); }
+
+    .entity-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+    .entity-note { font-size: 12px; color: var(--text-muted); line-height: 1.45; margin-top: 2px; }
+    .entity-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 2px 6px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    /* 右侧锁定焦点 3D 视口 */
+    .viewport {
+      position: relative;
+      background: var(--bg-canvas);
+      overflow: hidden;
+      min-width: 0;
+      min-height: 0;
+    }
+    #gl-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 1px 无底色 CAD 工程引线层 */
+    #cad-leaders {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .cad-leader text {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+    }
+    .cad-leader.sem-const  polyline { stroke: var(--accent-const); }
+    .cad-leader.sem-const  circle   { fill: var(--accent-const); }
+    .cad-leader.sem-const  text     { fill: var(--text-primary); }
+    .cad-leader.sem-lambda polyline { stroke: var(--accent-lambda); }
+    .cad-leader.sem-lambda circle   { fill: var(--accent-lambda); }
+    .cad-leader.sem-lambda text     { fill: var(--text-primary); }
+    .cad-leader.sem-app    polyline { stroke: var(--accent-app); }
+    .cad-leader.sem-app    circle   { fill: var(--accent-app); }
+    .cad-leader.sem-app    text     { fill: var(--text-primary); }
+    .cad-leader.sem-error  polyline { stroke: var(--accent-error); }
+    .cad-leader.sem-error  circle   { fill: var(--accent-error); }
+    .cad-leader.sem-error  text     { fill: var(--accent-error); }
+    .cad-leader.sem-proof  polyline { stroke: var(--accent-proof); }
+    .cad-leader.sem-proof  circle   { fill: var(--accent-proof); }
+    .cad-leader.sem-proof  text     { fill: var(--accent-proof); }
+
+    /* 几何 ⇄ 代码 FLIP 变换层 */
+    #code-morph-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .morph-dock {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      width: 88%;
+      pointer-events: none;
+    }
+    .morph-caption {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+    .morph-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+    }
+    .morph-slot {
+      visibility: hidden;
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 600;
+      padding: 12px 20px;
+      white-space: nowrap;
+    }
+    .morph-pill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 600;
+      padding: 12px 20px;
+      border-radius: 5px;
+      background: var(--bg-surface);
+      border: 1.5px solid var(--border-strong);
+      color: var(--text-primary);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+    .morph-pill.sem-const  { border-color: var(--accent-const);  background: linear-gradient(var(--fill-const), var(--fill-const)), var(--bg-surface); }
+    .morph-pill.sem-lambda { border-color: var(--accent-lambda); background: linear-gradient(var(--fill-lambda), var(--fill-lambda)), var(--bg-surface); }
+    .morph-pill.sem-app    { border-color: var(--accent-app);    background: linear-gradient(var(--fill-app), var(--fill-app)), var(--bg-surface); }
+    .morph-pill.sem-proof  { border-color: var(--accent-proof);  background: linear-gradient(var(--fill-proof), var(--fill-proof)), var(--bg-surface); color: var(--accent-proof); }
+    .morph-pill.sem-error  { border: 1.5px dashed var(--accent-error); border-left: 4px solid var(--accent-error); background: var(--bg-surface); }
+    .morph-pill.sem-paper  { background: var(--paper-surface); color: var(--paper-ink); border-color: var(--paper-ink); }
+    .morph-pill.is-hot     { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+
+    .vp-hint {
+      position: absolute;
+      right: 16px;
+      bottom: 12px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      opacity: 0.65;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* 3. 底部固定示波器步进刻度条 */
+    .bottom-rail {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 0 18px;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-subtle);
+    }
+    .transport {
+      display: inline-flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .t-btn {
+      appearance: none;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 6px 11px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .t-btn:hover { border-color: var(--border-strong); }
+
+    .step-ruler {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 4px;
+      min-width: 0;
+    }
+    .step-tick {
+      position: relative;
+      appearance: none;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 3px;
+      padding: 6px 8px;
+      text-align: left;
+      cursor: pointer;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .step-tick:hover { border-color: var(--border-strong); }
+    .step-tick.active { border-color: var(--accent-const); background: var(--bg-elevated); }
+    .step-tick .num { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); }
+    .step-tick.active .num { color: var(--accent-const); font-weight: 600; }
+    .step-tick .lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .step-tick.active .lbl { color: var(--text-primary); font-weight: 500; }
+    .step-tick .prog-bar {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2px;
+      width: 0%;
+      background: var(--accent-const);
+    }
+  </style>
 </head>
 <body>
-  <canvas id="gl-canvas"></canvas>
-
-  <header class="topbar">
-    <button type="button" class="brand" id="brand-home" title="Return to Factory Overview">
-      <img class="brand-logo" src="./favicon.svg" alt="Learn Lean 4" width="30" height="30" />
-      <div class="brand-text">
-        <h1 id="brand-title">Learn Lean 4</h1>
-        <p id="brand-sub">3D KERNEL FACTORY · HOME</p>
+  <div class="shell">
+    <!-- 顶部固定仪器状态栏 -->
+    <header class="top-rail">
+      <div class="brand">
+        <img src="./favicon.svg" alt="Learn Lean 4" width="20" height="20" style="border-radius:3px;display:block;" />
+        <strong>LEARN LEAN 4 · RFL</strong>
+        <span class="step-badge" id="step-counter">01 / 09</span>
+        <span class="status-tag sem-const" id="status-tag">INTAKE · PARSE</span>
       </div>
-    </button>
+      <div class="controls-cluster">
+        <div class="seg-group" id="view-switch">
+          <span class="seg-label">视角</span>
+          <button class="seg-btn active" data-view="story">3D 叙事</button>
+          <button class="seg-btn" data-view="ortho">正交蓝图</button>
+          <button class="seg-btn" data-view="code">代码变换</button>
+        </div>
+        <div class="seg-group" id="skin-switch">
+          <span class="seg-label">表达</span>
+          <button class="seg-btn active" data-skin="dark">暗色线条</button>
+          <button class="seg-btn" data-skin="xray">X-Ray</button>
+          <button class="seg-btn" data-skin="paper">暖纸白</button>
+        </div>
+      </div>
+    </header>
 
-    <nav class="floor-tabs" id="floor-tabs" aria-label="Factory floors"></nav>
-
-    <div class="top-actions">
-      <button type="button" class="ctrl-btn" id="btn-shell">X-Ray Shell</button>
-      <button type="button" class="ctrl-btn active" id="btn-quality">2x HD</button>
-      <button type="button" class="ctrl-btn" id="btn-lang">中文</button>
-    </div>
-  </header>
-
-  <aside class="left-dock">
-    <div class="dock-title" id="spec-header">Specimens · Feed Into Factory</div>
-    <div class="spec-list" id="spec-list"></div>
-    <div class="stage-chips" id="stage-chips"></div>
-    <div class="scrubber-row">
-      <input id="sim-scrubber" type="range" min="0" max="28" step="0.05" value="0" />
-      <span id="sim-time">0.0s / 28.0s</span>
-    </div>
-    <div class="playback-row">
-      <button type="button" class="ctrl-btn primary" id="btn-play">Run</button>
-      <button type="button" class="ctrl-btn" id="btn-reset">Reset</button>
-      <button type="button" class="ctrl-btn active" id="btn-follow">Follow Cam</button>
-    </div>
-  </aside>
-
-  <aside class="inspector" id="inspector">
-    <div id="inspector-body"></div>
-  </aside>
-
-  <div class="controls-hint" id="controls-hint">
-    Click Component to Zoom · Left-drag Orbit · Right-drag Pan · Scroll Zoom
-  </div>
-
-  <!-- In-page Source Code Viewer Modal -->
-  <div class="code-modal" id="code-modal" aria-hidden="true">
-    <div class="code-modal-backdrop" id="code-modal-backdrop"></div>
-    <div class="code-modal-dialog" role="dialog" aria-modal="true">
-      <div class="code-modal-head">
+    <!-- 中央平铺双栏：左长文/代码检验栏 | 右锁定焦点 3D 视口 -->
+    <main class="workspace">
+      <aside class="editorial-pane">
         <div>
-          <div class="code-modal-title" id="code-modal-title">src/kernel/expr.h</div>
-          <div class="code-modal-meta" id="code-modal-meta">Lean 4 Kernel Source</div>
+          <div class="ch-eyebrow" id="ch-subtitle">Surface Syntax → Elaborator Intake</div>
+          <h1 class="ch-title" id="ch-title"></h1>
         </div>
-        <div class="code-modal-actions">
-          <button type="button" class="ctrl-btn" id="code-modal-copy">Copy</button>
-          <a class="ctrl-btn primary" id="code-modal-gh" href="#" target="_blank" rel="noopener noreferrer">Open on GitHub ↗</a>
-          <button type="button" class="ctrl-btn" id="code-modal-close">✕</button>
+
+        <div class="ch-body" id="ch-narrative"></div>
+
+        <div>
+          <div class="pane-section-title">
+            <span>KERNEL EXPRESSION / LEAN 4</span>
+            <span>HOVER TO FOCUS 3D</span>
+          </div>
+          <div class="code-block" id="ch-code"></div>
         </div>
+
+        <div>
+          <div class="pane-section-title">
+            <span>DUAL-FORM ENTITIES</span>
+            <span>3D ⇄ CODE</span>
+          </div>
+          <div class="entity-list" id="ch-entities"></div>
+        </div>
+      </aside>
+
+      <section class="viewport" id="viewport">
+        <canvas id="gl-canvas"></canvas>
+        <svg id="cad-leaders"></svg>
+        <div id="code-morph-layer"></div>
+        <div class="vp-hint" id="vp-hint">LOCKED FOCUS · ±7° MICRO-TILT · ← / → STEP</div>
+      </section>
+    </main>
+
+    <!-- 底部固定示波器步进尺 -->
+    <footer class="bottom-rail">
+      <div class="transport">
+        <button class="t-btn" id="btn-prev">← 上一步</button>
+        <button class="t-btn" id="btn-play">暂停</button>
+        <button class="t-btn" id="btn-replay">重播</button>
+        <button class="t-btn" id="btn-next">下一步 →</button>
       </div>
-      <pre class="code-modal-pre"><code id="code-modal-code"></code></pre>
-    </div>
+      <div class="step-ruler" id="step-ruler"></div>
+    </footer>
   </div>
 
   <script type="module">
-    import { bootFactoryApp } from "./src/app.mjs";
-    bootFactoryApp();
+    import { CHAPTERS } from "./model/rfl-model.mjs";
+    import { createInstrumentController } from "./engine/stage-controller.mjs";
+
+    const stepCounter = document.getElementById("step-counter");
+    const statusTag = document.getElementById("status-tag");
+    const chSubtitle = document.getElementById("ch-subtitle");
+    const chTitle = document.getElementById("ch-title");
+    const chNarrative = document.getElementById("ch-narrative");
+    const chCode = document.getElementById("ch-code");
+    const chEntities = document.getElementById("ch-entities");
+    const stepRuler = document.getElementById("step-ruler");
+    const btnPlay = document.getElementById("btn-play");
+    const vpHint = document.getElementById("vp-hint");
+
+    // 构建底部 9 步示波器刻度条
+    const tickEls = CHAPTERS.map((ch, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "step-tick";
+      btn.innerHTML = `<span class="num">${ch.index}</span><span class="lbl">${ch.shortTitle}</span><span class="prog-bar"></span>`;
+      btn.addEventListener("click", () => ctrl.setChapter(idx));
+      stepRuler.appendChild(btn);
+      return btn;
+    });
+
+    let activeIdx = 0;
+
+    function renderChapterPanel(ch, idx) {
+      activeIdx = idx;
+      stepCounter.textContent = `${ch.index} / 0${CHAPTERS.length}`;
+      statusTag.textContent = ch.statusLabel;
+      statusTag.className = `status-tag sem-${ch.status}`;
+      chSubtitle.textContent = `${ch.id} · ${ch.subtitle}`;
+      chTitle.textContent = ch.title;
+
+      chNarrative.innerHTML = ch.narrative.map((p) => `<p>${p}</p>`).join("");
+
+      chCode.innerHTML = "";
+      ch.code.forEach((line) => {
+        const div = document.createElement("div");
+        div.className = `code-line tone-${line.tone || "normal"}${line.active ? " is-active" : ""}${line.entityId ? " interactive" : ""}`;
+        div.innerHTML = `<span class="ln">${line.ln}</span><span class="txt">${line.text}</span>`;
+        if (line.entityId) {
+          div.addEventListener("mouseenter", () => ctrl.setHoveredEntity(line.entityId));
+          div.addEventListener("mouseleave", () => ctrl.setHoveredEntity(null));
+        }
+        chCode.appendChild(div);
+      });
+
+      chEntities.innerHTML = "";
+      ch.entities.forEach((ent) => {
+        const row = document.createElement("div");
+        row.className = `entity-row sem-${ent.semantic}`;
+        row.innerHTML = `
+          <span class="entity-dot"></span>
+          <div>
+            <div class="entity-name">${ent.label}</div>
+            <div class="entity-note">${ent.note}</div>
+          </div>
+          <span class="entity-code">${ent.codeText}</span>
+        `;
+        row.addEventListener("mouseenter", () => ctrl.setHoveredEntity(ent.id));
+        row.addEventListener("mouseleave", () => ctrl.setHoveredEntity(null));
+        chEntities.appendChild(row);
+      });
+
+      tickEls.forEach((el, i) => {
+        el.classList.toggle("active", i === idx);
+        el.querySelector(".prog-bar").style.width = i < idx ? "100%" : "0%";
+      });
+    }
+
+    const ctrl = createInstrumentController({
+      canvas: document.getElementById("gl-canvas"),
+      viewportEl: document.getElementById("viewport"),
+      leaderSvgEl: document.getElementById("cad-leaders"),
+      morphLayerEl: document.getElementById("code-morph-layer"),
+      onChapterChange: renderChapterPanel,
+      onProgressChange: (u) => {
+        const bar = tickEls[activeIdx]?.querySelector(".prog-bar");
+        if (bar) bar.style.width = `${(u * 100).toFixed(1)}%`;
+      },
+    });
+
+    // 视角与表达模式切换
+    function syncSwitchUI() {
+      const st = ctrl.getState();
+      document.querySelectorAll("#view-switch .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === st.viewMode));
+      document.querySelectorAll("#skin-switch .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.skin === st.skinMode));
+      vpHint.textContent =
+        st.viewMode === "code"
+          ? "GEOMETRY → CODE TRANSFORM · HOVER TOKEN TO INSPECT"
+          : st.viewMode === "ortho"
+            ? "ORTHOGRAPHIC BLUEPRINT · LOCKED FOCUS"
+            : "LOCKED FOCUS · ±7° MICRO-TILT · ← / → STEP";
+    }
+
+    document.querySelectorAll("#view-switch .seg-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        ctrl.setViewMode(b.dataset.view);
+        syncSwitchUI();
+      });
+    });
+    document.querySelectorAll("#skin-switch .seg-btn").forEach((b) => {
+      b.addEventListener("click", () => {
+        ctrl.setSkinMode(b.dataset.skin);
+        syncSwitchUI();
+      });
+    });
+
+    document.getElementById("btn-prev").addEventListener("click", () => ctrl.setChapter(activeIdx - 1));
+    document.getElementById("btn-next").addEventListener("click", () => ctrl.setChapter(activeIdx + 1));
+    document.getElementById("btn-replay").addEventListener("click", () => {
+      ctrl.setProgress(0);
+      ctrl.setPlaying(true);
+      btnPlay.textContent = "暂停";
+    });
+    btnPlay.addEventListener("click", () => {
+      const next = !ctrl.getState().playing;
+      ctrl.setPlaying(next);
+      btnPlay.textContent = next ? "暂停" : "播放";
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") ctrl.setChapter(activeIdx + 1);
+      else if (e.key === "ArrowLeft") ctrl.setChapter(activeIdx - 1);
+      else if (e.key === "1") { ctrl.setViewMode("story"); syncSwitchUI(); }
+      else if (e.key === "2") { ctrl.setViewMode("ortho"); syncSwitchUI(); }
+      else if (e.key === "3") { ctrl.setViewMode("code"); syncSwitchUI(); }
+    });
+
+    // 暴露确定性测试与截图钩子
+    window.__rflInstrument = {
+      setChapter: (i) => { ctrl.setChapter(i, { snap: true }); syncSwitchUI(); },
+      setViewMode: (m) => { ctrl.setViewMode(m, { instant: true }); syncSwitchUI(); },
+      setSkinMode: (s) => { ctrl.setSkinMode(s); syncSwitchUI(); },
+      setProgress: (u) => { ctrl.setPlaying(false); ctrl.setProgress(u); ctrl.renderInstant(); },
+      setHoveredEntity: (id) => { ctrl.setHoveredEntity(id); ctrl.renderInstant(); },
+      renderInstant: () => ctrl.renderInstant(),
+    };
   </script>
 </body>
 </html>

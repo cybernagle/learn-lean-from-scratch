@@ -1,7 +1,7 @@
-import * as THREE from "./three.module.min.js";
-import { RoundedBoxGeometry } from "./RoundedBoxGeometry.js";
-import { PipelineMaterial } from "./pipeline/PipelineMaterial.js";
-import { makeTexturedPipelineMaterial } from "./pipeline/pipeline-materials.mjs";
+import * as THREE from "../vendor/three.module.js";
+import { RoundedBoxGeometry } from "../vendor/RoundedBoxGeometry.js";
+const PipelineMaterial = THREE.MeshStandardMaterial;
+const makeTexturedPipelineMaterial = (tex) => new THREE.MeshStandardMaterial({ map: tex });
 import {
   UI_TOKENS,
   UI_TOKEN_CSS,
@@ -2671,7 +2671,7 @@ export function createEqReflVaultLock(M) {
 
   // 中央转芯（外径严格 r=0.86：在 x=±0.56 处的剪切线 y = 2.58 + sqrt(0.86^2 - 0.56^2) = 3.233！）
   const coreMat = M.gunmetal.clone();
-  if (coreMat.isTokenSurfaceMaterial) {
+  if (coreMat.isTokenSurfaceMaterial && coreMat.uniforms?.uAutoEdge) {
     coreMat.uniforms.uAutoEdge.value = 1.0;
   }
   const coreDrum = new THREE.Group();
