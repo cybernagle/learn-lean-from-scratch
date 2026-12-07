@@ -229,9 +229,9 @@ function buildThreeTierArchitecture(M, deckMat) {
 function buildStages(M) {
   const stages = {};
   const anchors = {};
+  const sharedMats = new Set(Object.values(M));
 
-  function tagEntity(obj, entityId, role = "core") {
-    const cloneMap = new Map();
+  function tagEntity(obj, entityId, role = "core", cloneMap = new Map()) {
     obj.userData.entityId = entityId;
     obj.userData.role = role;
     obj.traverse((c) => {
@@ -239,7 +239,8 @@ function buildStages(M) {
       c.userData.role = role;
       if (c.isMesh && c.material) {
         const cloneIfShared = (mat) => {
-          if (!mat?.isTokenSurfaceMaterial) return mat;
+          if (!mat?.isTokenSurfaceMaterial && !mat?.isTokenOverlayMaterial) return mat;
+          if (!sharedMats.has(mat)) return mat; // 保留各机器自带动态材质引用（lampMat/coreMat/warnMat等）
           if (!cloneMap.has(mat)) cloneMap.set(mat, mat.clone());
           return cloneMap.get(mat);
         };
@@ -249,8 +250,8 @@ function buildStages(M) {
     return obj;
   }
 
-  function reg(id, obj, role = "core") {
-    tagEntity(obj, id, role);
+  function reg(id, obj, role = "core", cloneMap) {
+    tagEntity(obj, id, role, cloneMap);
     anchors[id] = obj;
     return obj;
   }
@@ -297,8 +298,8 @@ function buildStages(M) {
     const t1 = reg("s1_t1", createSymbolTile("1", M, UI_TOKEN_CSS.accentConst));
     const tp = reg("s1_tp", createSymbolTile("+", M, UI_TOKEN_CSS.accentApp));
     const t2 = reg("s1_t2", createSymbolTile("1", M, UI_TOKEN_CSS.accentConst));
-    const tEq = createSymbolTile("=", M, UI_TOKEN_CSS.accentProof);
-    const tR = createSymbolTile("2", M, UI_TOKEN_CSS.accentConst);
+    const tEq = reg("s1_teq", createSymbolTile("=", M, UI_TOKEN_CSS.accentProof));
+    const tR = reg("s1_tR", createSymbolTile("2", M, UI_TOKEN_CSS.accentConst));
     g.add(t1, tp, t2, tEq, tR);
 
     // 5 枚键块 (1, +, 1, =, 2) 依次弹起 → 对准漏斗中心 (0,0) → 加速垂直坠落穿过圆孔直达下层压模机 (py: +3.05 → -6.2)！
@@ -409,7 +410,7 @@ function buildStages(M) {
     inner.position.set(-2.1, 2.0, 0);
     const cAdd = reg("s3_const", createConstCylinder("Nat.add", M, 0.92), "core");
     cAdd.position.set(-3.5, 0.25, 0);
-    const slotL = createSocketBay(1.94, 1.42, 1.32, M);
+    const slotL = reg("s3_slot_l", createSocketBay(1.94, 1.42, 1.32, M), "core");
     slotL.position.set(-0.7, 0.25, 0);
     const slotR = reg("s3_slot_r", createSocketBay(1.98, 1.38, 1.48, M), "core");
     slotR.position.set(2.1, 2.0, 0);
@@ -570,11 +571,10 @@ function buildStages(M) {
 
     const lock = createEqReflVaultLock(M);
     g.add(lock);
-    anchors["s6_core"] = lock.userData.coreDrum;
-    anchors["s6_pins"] = lock.userData.pin1;
-    lock.userData.coreDrum.traverse((c) => (c.userData.entityId = "s6_core"));
-    lock.userData.pin1.userData.entityId = "s6_pins";
-    lock.userData.pin2.userData.entityId = "s6_pins";
+    reg("s6_core", lock.userData.coreDrum, "core");
+    const pinsCloneMap = new Map();
+    reg("s6_pins", lock.userData.pin1, "core", pinsCloneMap);
+    tagEntity(lock.userData.pin2, "s6_pins", "core", pinsCloneMap);
 
     const lKey = reg("s6_left", createLitBlock("2", M, 1.0), "core");
     const rKey = reg("s6_right", createLitBlock("2", M, 1.0), "core");
@@ -606,10 +606,13 @@ function buildStages(M) {
 
     const cpu = createCpuWafer(M);
     cpu.position.set(-0.6, 0, 0);
-    anchors["s7_alu"] = cpu;
-    anchors["s7_gate"] = cpu.userData.blockedCrate;
-    anchors["s7_fvar"] = cpu.userData.blockedCrate;
-    cpu.userData.blockedCrate.traverse((c) => (c.userData.entityId = "s7_fvar"));
+    const aluCloneMap = new Map();
+    reg("s7_alu", cpu.userData.aluGroup, "machine", aluCloneMap);
+    cpu.userData.bits.forEach((b) => tagEntity(b, "s7_alu", "flow", aluCloneMap));
+    reg("s7_gate", cpu.userData.gateGroup, "machine");
+    const fvarCloneMap = new Map();
+    reg("s7_fvar", cpu.userData.blockedCrate, "core", fvarCloneMap);
+    tagEntity(cpu.userData.trayCrate, "s7_fvar", "core", fvarCloneMap);
     g.add(cpu);
 
     g.userData.update = (u, skinMode) => {
@@ -646,11 +649,12 @@ function buildStages(M) {
     sorter.userData.sled2.visible = true;
     sorter.userData.ghost0.visible = false;
     sorter.userData.ghost1.visible = false;
-    anchors["s8_scanner"] = sorter.userData.scanCone;
-    anchors["s8_fvar"] = sorter.userData.sled2.userData.rightCargo;
-    anchors["s8_zero"] = sorter.userData.blades;
-    anchors["s8_succ"] = sorter.userData.blades;
-    sorter.userData.sled2.userData.rightCargo.traverse((c) => (c.userData.entityId = "s8_fvar"));
+    const scanCloneMap = new Map();
+    reg("s8_scanner", sorter.userData.readerGroup, "machine", scanCloneMap);
+    tagEntity(sorter.userData.scanCone, "s8_scanner", "flow", scanCloneMap);
+    reg("s8_fvar", sorter.userData.sled2.userData.rightCargo, "core");
+    reg("s8_zero", sorter.userData.zeroBranch, "flow");
+    reg("s8_succ", sorter.userData.succBranch, "flow");
     g.add(sorter);
 
     g.userData.update = (u, skinMode) => {
@@ -687,9 +691,16 @@ function buildStages(M) {
     sorter.userData.sled1.visible = false;
     sorter.userData.sled2.visible = true;
     sorter.userData.sled2.position.set(-2.95, 0, 0);
-    anchors["s9_split"] = sorter.userData.blades;
-    anchors["s9_c0"] = sorter.userData.ghost0;
-    anchors["s9_c1"] = sorter.userData.ghost1;
+    const splitMap = new Map();
+    reg("s9_split", sorter.userData.blades, "machine", splitMap);
+    tagEntity(sorter.userData.switchDriveGear, "s9_split", "machine", splitMap);
+    tagEntity(sorter.userData.sled2.userData.rightCargo, "s9_split", "core", splitMap);
+    const c0Map = new Map();
+    reg("s9_c0", sorter.userData.ghost0, "core", c0Map);
+    tagEntity(sorter.userData.zeroBranch, "s9_c0", "flow", c0Map);
+    const c1Map = new Map();
+    reg("s9_c1", sorter.userData.ghost1, "core", c1Map);
+    tagEntity(sorter.userData.succBranch, "s9_c1", "flow", c1Map);
     g.add(sorter);
 
     const SWITCH_ANGLE = Math.atan(0.34);
@@ -710,6 +721,21 @@ function buildStages(M) {
     stages.S9 = g;
   }
 
+  // 隔离每个工位里未打 entityId 标签的底板/传送带/辅件材质，彻底杜绝高亮与压暗串色！
+  Object.values(stages).forEach((st) => {
+    const bgMap = new Map();
+    st.traverse((c) => {
+      if (!c.isMesh || !c.material || c.userData.entityId) return;
+      const isolate = (mat) => {
+        if (!mat?.isTokenSurfaceMaterial && !mat?.isTokenOverlayMaterial) return mat;
+        if (!sharedMats.has(mat)) return mat;
+        if (!bgMap.has(mat)) bgMap.set(mat, mat.clone());
+        return bgMap.get(mat);
+      };
+      c.material = Array.isArray(c.material) ? c.material.map(isolate) : isolate(c.material);
+    });
+  });
+
   return { stages, anchors };
 }
 
@@ -725,6 +751,7 @@ export function createInstrumentController({
   onChapterChange,
   onProgressChange,
   onViewModeChange,
+  onEntityFocusChange,
 }) {
   const lineRenderer = new MultiModeLineRenderer(canvas);
   const scene = new THREE.Scene();
@@ -734,6 +761,19 @@ export function createInstrumentController({
 
   const { arch, flowLines } = buildThreeTierArchitecture(M, deckMat);
   convertGroupToToken(arch);
+  {
+    const sharedSet = new Set(Object.values(M));
+    const archMap = new Map();
+    arch.traverse((c) => {
+      if (!c.isMesh || !c.material) return;
+      const iso = (mat) => {
+        if (!mat?.isTokenSurfaceMaterial || !sharedSet.has(mat)) return mat;
+        if (!archMap.has(mat)) archMap.set(mat, mat.clone());
+        return archMap.get(mat);
+      };
+      c.material = Array.isArray(c.material) ? c.material.map(iso) : iso(c.material);
+    });
+  }
   scene.add(arch, flowLines);
 
   const { stages, anchors } = buildStages(M);
@@ -753,6 +793,14 @@ export function createInstrumentController({
   let localTime = 0;
   let codeMorph = 0;
   let hoveredEntityId = null;
+  let pinnedEntityId = null;
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+  let lastViewportCam = perspCam;
+
+  function activeEntityId() {
+    return hoveredEntityId || pinnedEntityId;
+  }
 
   const tiltTarget = { x: 0, y: 0 };
   const tiltCurr = { x: 0, y: 0 };
@@ -858,20 +906,31 @@ export function createInstrumentController({
 
   function applyEntityHighlights() {
     const ch = activeChapter();
+    const focusId = activeEntityId();
+
+    arch.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => {
+        if (!m.isTokenSurfaceMaterial) return;
+        m.setFocusState(0.0, focusId && viewMode !== "overview" ? 0.58 : 0.0);
+      });
+    });
+
     Object.entries(stages).forEach(([id, st]) => {
       const isActiveStation = id === ch.id;
       st.traverse((o) => {
         if (!o.isMesh || !o.material) return;
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         mats.forEach((m) => {
-          if (!m.isTokenSurfaceMaterial) return;
+          if (!m.isTokenSurfaceMaterial && !m.isTokenOverlayMaterial) return;
           if (viewMode === "overview") {
             m.setFocusState(isActiveStation ? 0.25 : 0.0, isActiveStation ? 0.0 : 0.14);
-          } else if (hoveredEntityId) {
-            const match = isActiveStation && o.userData.entityId === hoveredEntityId;
-            m.setFocusState(match ? 1.0 : 0.0, match ? 0.0 : 0.65);
+          } else if (focusId) {
+            const match = isActiveStation && o.userData.entityId === focusId;
+            m.setFocusState(match ? 1.0 : 0.0, match ? 0.0 : 0.82);
           } else {
-            m.setFocusState(0.0, isActiveStation ? 0.0 : 0.42);
+            m.setFocusState(0.0, isActiveStation ? 0.0 : 0.44);
           }
         });
       });
@@ -936,6 +995,44 @@ export function createInstrumentController({
     });
   }
 
+  function projectEntityScreenBox(entityId, cam, w, h) {
+    const obj = anchors[entityId];
+    if (!obj || !isObjectVisible(obj)) return null;
+    const box = new THREE.Box3().setFromObject(obj);
+    if (box.isEmpty()) return null;
+    const min = box.min;
+    const max = box.max;
+    const corners = [
+      new THREE.Vector3(min.x, min.y, min.z),
+      new THREE.Vector3(min.x, min.y, max.z),
+      new THREE.Vector3(min.x, max.y, min.z),
+      new THREE.Vector3(min.x, max.y, max.z),
+      new THREE.Vector3(max.x, min.y, min.z),
+      new THREE.Vector3(max.x, min.y, max.z),
+      new THREE.Vector3(max.x, max.y, min.z),
+      new THREE.Vector3(max.x, max.y, max.z),
+    ];
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let valid = 0;
+    for (const c of corners) {
+      const p = projectToViewport(c, cam);
+      if (!p.inFront) continue;
+      valid++;
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    if (!valid) return null;
+    const pad = 10;
+    return {
+      x1: clamp(minX - pad, 14, w - 14),
+      y1: clamp(minY - pad, 14, h - 14),
+      x2: clamp(maxX + pad, 14, w - 14),
+      y2: clamp(maxY + pad, 14, h - 14),
+    };
+  }
+
   function renderLeaders(cam) {
     const ch = activeChapter();
     const w = viewportEl.clientWidth || 1;
@@ -947,10 +1044,11 @@ export function createInstrumentController({
       return;
     }
 
-    const items = hoveredEntityId
+    const focusId = activeEntityId();
+    const items = focusId
       ? (() => {
-          const ent = ch.entities.find((e) => e.id === hoveredEntityId);
-          return ent ? [{ entityId: ent.id, text: `${tStr(ent.label)} · ${ent.exprText}`, semantic: ent.semantic, side: "right", dy: -28 }] : ch.leaders;
+          const ent = ch.entities.find((e) => e.id === focusId);
+          return ent ? [{ entityId: ent.id, text: `${tStr(ent.label)} · ${ent.exprText}`, semantic: ent.semantic, side: "right", dy: -28, focused: true }] : ch.leaders;
         })()
       : ch.leaders;
 
@@ -965,8 +1063,33 @@ export function createInstrumentController({
       const pt = projectToViewport(wp, cam);
       if (!pt.inFront) return;
 
+      const g = document.createElementNS(ns, "g");
+      g.setAttribute("class", `cad-leader sem-${item.semantic}${item.focused ? " is-focused" : ""}`);
+      g.setAttribute("opacity", fade.toFixed(2));
+
+      // 焦点联动时在 3D 目标外框绘制 4 角 1.4px CAD 精密对焦括号
+      if (item.focused) {
+        const sb = projectEntityScreenBox(item.entityId, cam, w, h);
+        if (sb && sb.x2 - sb.x1 > 12 && sb.y2 - sb.y1 > 12) {
+          const leg = Math.min(16, Math.max(8, Math.min(sb.x2 - sb.x1, sb.y2 - sb.y1) * 0.24));
+          const corners = [
+            `M${sb.x1.toFixed(1)},${(sb.y1 + leg).toFixed(1)} L${sb.x1.toFixed(1)},${sb.y1.toFixed(1)} L${(sb.x1 + leg).toFixed(1)},${sb.y1.toFixed(1)}`,
+            `M${(sb.x2 - leg).toFixed(1)},${sb.y1.toFixed(1)} L${sb.x2.toFixed(1)},${sb.y1.toFixed(1)} L${sb.x2.toFixed(1)},${(sb.y1 + leg).toFixed(1)}`,
+            `M${sb.x1.toFixed(1)},${(sb.y2 - leg).toFixed(1)} L${sb.x1.toFixed(1)},${sb.y2.toFixed(1)} L${(sb.x1 + leg).toFixed(1)},${sb.y2.toFixed(1)}`,
+            `M${(sb.x2 - leg).toFixed(1)},${sb.y2.toFixed(1)} L${sb.x2.toFixed(1)},${sb.y2.toFixed(1)} L${sb.x2.toFixed(1)},${(sb.y2 - leg).toFixed(1)}`,
+          ];
+          const bp = document.createElementNS(ns, "path");
+          bp.setAttribute("class", "cad-bracket");
+          bp.setAttribute("d", corners.join(" "));
+          bp.setAttribute("fill", "none");
+          bp.setAttribute("stroke-width", "1.6");
+          if (item.semantic === "error") bp.setAttribute("stroke-dasharray", "4 2.5");
+          g.appendChild(bp);
+        }
+      }
+
       const labelText = tStr(item.text);
-      const textLen = Math.min(280, Math.max(125, labelText.length * 8.2));
+      const textLen = Math.min(310, Math.max(132, labelText.length * 8.4));
       let dir = item.side === "left" ? -1 : 1;
       if (dir > 0 && pt.x + 42 + textLen > w - 24) dir = -1;
       if (dir < 0 && pt.x - 42 - textLen < 24) dir = 1;
@@ -977,20 +1100,16 @@ export function createInstrumentController({
       const ey = clamp(ay + (item.dy ?? -24), 36, h - 36);
       const tx = clamp(ex + dir * textLen, 20, w - 20);
 
-      const g = document.createElementNS(ns, "g");
-      g.setAttribute("class", `cad-leader sem-${item.semantic}`);
-      g.setAttribute("opacity", fade.toFixed(2));
-
       const poly = document.createElementNS(ns, "polyline");
       poly.setAttribute("points", `${ax.toFixed(1)},${ay.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)} ${tx.toFixed(1)},${ey.toFixed(1)}`);
       poly.setAttribute("fill", "none");
-      poly.setAttribute("stroke-width", "1.2");
+      poly.setAttribute("stroke-width", item.focused ? "1.6" : "1.2");
       if (item.semantic === "error") poly.setAttribute("stroke-dasharray", "4 3");
 
       const dot = document.createElementNS(ns, "circle");
       dot.setAttribute("cx", ax.toFixed(1));
       dot.setAttribute("cy", ay.toFixed(1));
-      dot.setAttribute("r", "3.2");
+      dot.setAttribute("r", item.focused ? "4.0" : "3.2");
 
       const txt = document.createElementNS(ns, "text");
       txt.setAttribute("x", (dir > 0 ? ex + 6 : ex - 6).toFixed(1));
@@ -1024,7 +1143,7 @@ export function createInstrumentController({
       const sc = mix(0.76, 1.0, ease);
 
       pill.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%) scale(${sc.toFixed(3)})`;
-      pill.classList.toggle("is-hot", hoveredEntityId === tok.entityId);
+      pill.classList.toggle("is-hot", activeEntityId() === tok.entityId);
     });
   }
 
@@ -1053,6 +1172,7 @@ export function createInstrumentController({
     chapterIdx = clamp(Math.round(idx), 0, CHAPTERS.length - 1);
     localTime = 0;
     hoveredEntityId = null;
+    pinnedEntityId = null;
     syncStationVisibility();
 
     if (snap) {
@@ -1063,6 +1183,7 @@ export function createInstrumentController({
 
     rebuildCodeMorphDOM();
     applyEntityHighlights();
+    onEntityFocusChange?.(null, { hoveredId: null, pinnedId: null });
     onChapterChange?.(activeChapter(), chapterIdx);
   }
 
@@ -1091,17 +1212,74 @@ export function createInstrumentController({
     rebuildCodeMorphDOM();
   }
 
-  function setHoveredEntity(id) {
-    hoveredEntityId = id || null;
+  function notifyFocus() {
     applyEntityHighlights();
+    onEntityFocusChange?.(activeEntityId(), { hoveredId: hoveredEntityId, pinnedId: pinnedEntityId });
   }
 
-  function setPlaying(p) {
-    playing = !!p;
+  function ensureEntityVisible(id) {
+    const ch = activeChapter();
+    const ent = ch.entities.find((e) => e.id === id);
+    const obj = anchors[id];
+    if (!ent || ent.focusU == null) return;
+    if (!obj || !isObjectVisible(obj)) {
+      playing = false;
+      localTime = clamp(ent.focusU, 0, 1) * ch.duration;
+      onProgressChange?.(localTime / ch.duration);
+    }
   }
 
-  function setProgress(u) {
-    localTime = clamp(u, 0, 1) * activeChapter().duration;
+  function setHoveredEntity(id) {
+    const next = id || null;
+    if (hoveredEntityId === next) return;
+    hoveredEntityId = next;
+    if (next) ensureEntityVisible(next);
+    notifyFocus();
+  }
+
+  function setPinnedEntity(id) {
+    const next = id || null;
+    pinnedEntityId = next;
+    if (next) {
+      const ch = activeChapter();
+      const ent = ch.entities.find((e) => e.id === next);
+      if (ent && ent.focusU != null) {
+        playing = false;
+        localTime = clamp(ent.focusU, 0, 1) * ch.duration;
+        onProgressChange?.(localTime / ch.duration);
+      }
+    }
+    notifyFocus();
+  }
+
+  function togglePinnedEntity(id) {
+    if (!id) {
+      setPinnedEntity(null);
+      return;
+    }
+    setPinnedEntity(pinnedEntityId === id ? null : id);
+  }
+
+  function pickEntityAtClientPoint(clientX, clientY) {
+    if (viewMode === "overview" || viewMode === "code") return null;
+    const r = viewportEl.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return null;
+    pointerNdc.x = ((clientX - r.left) / r.width) * 2 - 1;
+    pointerNdc.y = -((clientY - r.top) / r.height) * 2 + 1;
+    raycaster.setFromCamera(pointerNdc, lastViewportCam);
+    const ch = activeChapter();
+    const validIds = new Set(ch.entities.map((e) => e.id));
+    const hits = raycaster.intersectObjects(stages[ch.id].children, true);
+    for (const h of hits) {
+      let cur = h.object;
+      while (cur) {
+        if (cur.userData?.entityId && validIds.has(cur.userData.entityId)) {
+          return cur.userData.entityId;
+        }
+        cur = cur.parent;
+      }
+    }
+    return null;
   }
 
   viewportEl.addEventListener("pointermove", (e) => {
@@ -1110,11 +1288,37 @@ export function createInstrumentController({
     const ny = ((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1;
     tiltTarget.x = clamp(nx, -1, 1) * 0.12;
     tiltTarget.y = clamp(ny, -1, 1) * 0.08;
+
+    const hitId = pickEntityAtClientPoint(e.clientX, e.clientY);
+    viewportEl.style.cursor = hitId ? "pointer" : "";
+    if (hitId !== hoveredEntityId) {
+      hoveredEntityId = hitId;
+      notifyFocus();
+    }
   });
   viewportEl.addEventListener("pointerleave", () => {
     tiltTarget.x = 0;
     tiltTarget.y = 0;
+    viewportEl.style.cursor = "";
+    if (hoveredEntityId) {
+      hoveredEntityId = null;
+      notifyFocus();
+    }
   });
+  viewportEl.addEventListener("click", (e) => {
+    if (viewMode === "overview" || viewMode === "code") return;
+    const hitId = pickEntityAtClientPoint(e.clientX, e.clientY);
+    if (hitId) togglePinnedEntity(hitId);
+    else if (pinnedEntityId) setPinnedEntity(null);
+  });
+
+  function setPlaying(p) {
+    playing = !!p;
+  }
+
+  function setProgress(u) {
+    localTime = clamp(u, 0, 1) * activeChapter().duration;
+  }
 
   const REST_POSE = { S1: 0.02, S2: 0.90, S3: 0.90, S4: 0.65, S5: 0.44, S6: 0.92, S7: 0.72, S8: 0.65, S9: 0.78 };
 
@@ -1167,6 +1371,7 @@ export function createInstrumentController({
     const aspect = w / Math.max(1, h);
 
     const activeCam = viewMode === "ortho" ? orthoCam : perspCam;
+    lastViewportCam = activeCam;
     if (viewMode === "ortho") {
       desiredFrustum = 6.6 / (cfg.zoom || 1);
       orthoFrustum = instant ? desiredFrustum : mix(orthoFrustum, desiredFrustum, damp);
@@ -1214,10 +1419,22 @@ export function createInstrumentController({
     setThemeMode,
     setLang,
     setHoveredEntity,
+    setPinnedEntity,
+    togglePinnedEntity,
     setPlaying,
     setProgress,
     renderInstant: () => step(0, true),
-    getState: () => ({ chapterIdx, viewMode, themeMode, lang, playing, progress: localTime / activeChapter().duration }),
+    getState: () => ({
+      chapterIdx,
+      viewMode,
+      themeMode,
+      lang,
+      playing,
+      progress: localTime / activeChapter().duration,
+      hoveredEntityId,
+      pinnedEntityId,
+      activeEntityId: activeEntityId(),
+    }),
     dispose: () => cancelAnimationFrame(rafId),
   };
 }

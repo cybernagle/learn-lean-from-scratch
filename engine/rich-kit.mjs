@@ -2886,22 +2886,24 @@ export function createCpuWafer(M) {
   }
 
   // 落地式窄缝比特限位闸门（两侧真立柱 + 底法兰 + 角撑，不再悬空！）
+  const gateGroup = new THREE.Group();
   [-4.35, 4.35].forEach((pz) => {
     const post = new THREE.Mesh(new RoundedBoxGeometry(0.56, 1.80, 0.52, 3, 0.04), M.gunmetal);
     post.position.set(-2.2, 0.90, pz);
     post.castShadow = true;
     const fl = createFlange({ shape: "rect", w: 0.88, d: 0.82, t: 0.14, boltCount: 4, boltDir: 1, mat: M.titanium, bevel: 0.015 }, M);
     fl.position.set(-2.2, 0, pz);
-    g.add(post, fl);
+    gateGroup.add(post, fl);
   });
   const barrierTop = new THREE.Mesh(new RoundedBoxGeometry(0.58, 0.86, 8.3, 4, 0.06), M.gunmetal);
   barrierTop.position.set(-2.2, 1.30, 0);
   barrierTop.castShadow = true;
-  g.add(barrierTop);
+  gateGroup.add(barrierTop);
   const warnMat = makeDynMat(M, { color: 0x3b2226, roughness: 0.36, metalness: 0.18, emissive: 0x000000, emissiveIntensity: 0 });
   const warnBar = new THREE.Mesh(new RoundedBoxGeometry(0.30, 0.22, 8.0, 3, 0.03), warnMat);
   warnBar.position.set(-2.2, 1.84, 0);
-  g.add(warnBar);
+  gateGroup.add(warnBar);
+  g.add(gateGroup);
 
   // 彻底重构 S7 大号 ADD ALU 封装（分块、散热片、寄存器窗、16 根弯脚黄铜引脚 + 铭牌，绝非空白灰盒！）
   const aluGroup = new THREE.Group();
@@ -3030,7 +3032,7 @@ export function createCpuWafer(M) {
   exprTray.add(trayCrate, trayLit0);
   g.add(exprTray);
 
-  g.userData = { bits, blockedCrate, warnMat, exprTray, trayCrate, trayLit0, bracket };
+  g.userData = { bits, blockedCrate, warnMat, exprTray, trayCrate, trayLit0, bracket, aluGroup, gateGroup };
   return g;
 }
 
@@ -3080,6 +3082,7 @@ export function createPrecisionSorter(M) {
       tg.add(inlay);
     }
     g.add(tg);
+    return tg;
   }
 
   // 严格几何解耦的三岔道岔交汇区（偏角 θ = atan(0.34) = 0.327848 rad，两分叉起于半径 R=3.30 处，彼此间距 +0.55，绝无任何穿模！）
@@ -3089,11 +3092,11 @@ export function createPrecisionSorter(M) {
   const R_BRANCH = 3.30;
 
   // 主干固定轨止于 x = -0.24（与旋转桥跟部留出清洁回转伸缩缝，绝不穿模）
-  addGuideRail(-12, 0, -0.24, 0, null);
+  const mainRail = addGuideRail(-12, 0, -0.24, 0, null);
   // 上分叉 (.zero 绿色)：严格沿 -atan(0.34) 射线从 R=3.30 延伸至 (16, -5.44)
-  addGuideRail(R_BRANCH * SW_COS, -R_BRANCH * SW_SIN, 16, -5.44, M.anodizedGreen);
+  const zeroBranch = addGuideRail(R_BRANCH * SW_COS, -R_BRANCH * SW_SIN, 16, -5.44, M.anodizedGreen);
   // 下分叉 (.succ 红铜)：严格沿 +atan(0.34) 射线从 R=3.30 延伸至 (16, +5.44)
-  addGuideRail(R_BRANCH * SW_COS, R_BRANCH * SW_SIN, 16, 5.44, M.anodizedOrange);
+  const succBranch = addGuideRail(R_BRANCH * SW_COS, R_BRANCH * SW_SIN, 16, 5.44, M.anodizedOrange);
 
   // 精密扇形道岔转盘底床 + 外圈黄铜弧形导轨（沉于活动桥下方 y=0..0.08，支撑桥体平稳摆动）
   {
@@ -3165,6 +3168,7 @@ export function createPrecisionSorter(M) {
   g.add(blades);
 
   // 后置单臂悬梁光学读头（锚固支脚 + 真三角角撑 + 车削多级镜头筒）
+  const readerGroup = new THREE.Group();
   const mastFoot = createMachineFoot({ w: 1.24, d: 1.24, padT: 0.14, neckR: 0.34, totalH: 0.26 }, M);
   mastFoot.position.set(-1.6, 0, -2.6);
   const postL = new THREE.Mesh(new RoundedBoxGeometry(0.46, 4.94, 0.46, 3, 0.05), M.gunmetal);
@@ -3175,8 +3179,8 @@ export function createPrecisionSorter(M) {
   mastGs.position.set(-1.6, 4.80, -2.37);
   mastGs.rotation.y = -Math.PI / 2;
   mastGs.scale.y = -1;
-  [postL, beam].forEach((m) => { m.castShadow = true; g.add(m); });
-  g.add(mastFoot, mastGs);
+  [postL, beam].forEach((m) => { m.castShadow = true; readerGroup.add(m); });
+  readerGroup.add(mastFoot, mastGs);
 
   // 车削阶梯光学读头筒（LatheGeometry）
   const headPts = [
@@ -3191,7 +3195,8 @@ export function createPrecisionSorter(M) {
   const readerHead = new THREE.Mesh(new THREE.LatheGeometry(headPts, 32), M.titanium);
   readerHead.position.set(-1.6, 4.52, 0);
   readerHead.castShadow = true;
-  g.add(readerHead);
+  readerGroup.add(readerHead);
+  g.add(readerGroup);
 
   // 评审改进：把廉价宽红色圆锥换成精致的精密水平光学扫描环 + 轻薄渐变光幕（保持 userData.scanCone & scanConeMat 不变！）
   const scanConeMat = isTokenM(M)
@@ -3336,7 +3341,7 @@ void surface(inout Surface s) {
   ghost1.visible = false;
   g.add(ghost0, ghost1);
 
-  g.userData = { blades, switchDriveGear, scanCone, scanConeMat, sigLampMat, sled1, sled2, ghost0, ghost1, wallBoard };
+  g.userData = { blades, switchDriveGear, scanCone, scanConeMat, sigLampMat, sled1, sled2, ghost0, ghost1, wallBoard, mainRail, zeroBranch, succBranch, readerGroup };
   return g;
 }
 

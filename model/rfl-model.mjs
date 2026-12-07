@@ -19,9 +19,19 @@ export const UI_STRINGS = {
     themeLight: "浅色",
     langToggle: "EN",
     codeSection: "KERNEL EXPRESSION / LEAN 4",
-    hoverHint: "悬停定位 3D",
+    hoverHint: "悬停 / 点击联动 3D",
+    pinnedHint: "已锁定联动 · 再点取消",
     entitySection: "DUAL-FORM ENTITIES",
-    entityHint: "3D ⇄ CODE",
+    entityHint: "点击锁定 3D ⇄ CODE",
+    sourceSection: "LEAN 4 KERNEL SOURCE",
+    links: {
+      bilibili: "B站视频",
+      youtube: "YouTube",
+      repo: "本站源码",
+      ep01: "EP01 推理机",
+      ep02: "EP02 by rfl",
+      watchSection: "配套视频与源码",
+    },
     prev: "← 上一步",
     next: "下一步 →",
     play: "播放",
@@ -57,9 +67,19 @@ export const UI_STRINGS = {
     themeLight: "Light",
     langToggle: "中文",
     codeSection: "KERNEL EXPRESSION / LEAN 4",
-    hoverHint: "HOVER TO FOCUS 3D",
+    hoverHint: "HOVER / CLICK TO LINK 3D",
+    pinnedHint: "LINKED · CLICK TO UNPIN",
     entitySection: "DUAL-FORM ENTITIES",
-    entityHint: "3D ⇄ CODE",
+    entityHint: "CLICK TO LOCK 3D ⇄ CODE",
+    sourceSection: "LEAN 4 KERNEL SOURCE",
+    links: {
+      bilibili: "Bilibili",
+      youtube: "YouTube",
+      repo: "Site Source",
+      ep01: "EP01 Kernel",
+      ep02: "EP02 by rfl",
+      watchSection: "VIDEO & SOURCE",
+    },
     prev: "← Prev",
     next: "Next →",
     play: "Play",
@@ -80,6 +100,37 @@ export const UI_STRINGS = {
       ],
     },
   },
+};
+
+export const SITE_LINKS = {
+  repoUrl: "https://github.com/cybernagle/learn-lean-from-scratch",
+  lean4KernelUrl: "https://github.com/leanprover/lean4/tree/master/src/kernel",
+  videos: {
+    ep02: {
+      code: "EP02",
+      bilibiliUrl: "https://www.bilibili.com/video/BV1rFCwzAEg4",
+      youtubeUrl: "https://www.youtube.com/watch?v=B6g2MTN0nIk",
+      title: {
+        zh: "走进 by rfl：Lean 4 内核如何证明 1 + 1 = 2",
+        en: "Inside by rfl: How the Kernel Proves 1 + 1 = 2",
+      },
+    },
+    ep01: {
+      code: "EP01",
+      bilibiliUrl: "https://www.bilibili.com/video/BV1aeyjzFEtu",
+      youtubeUrl: "https://www.youtube.com/watch?v=gRLkm83DJ3Q",
+      title: {
+        zh: "Lean 4: 如何从零实现一个形式化推理系统?",
+        en: "How to Build a Formal Reasoning Machine from Scratch",
+      },
+    },
+  },
+  overviewSources: [
+    { label: "leanprover/lean4 · src/kernel/", url: "https://github.com/leanprover/lean4/tree/master/src/kernel" },
+    { label: "src/kernel/expr.h", url: "https://github.com/leanprover/lean4/blob/master/src/kernel/expr.h" },
+    { label: "src/kernel/type_checker.cpp", url: "https://github.com/leanprover/lean4/blob/master/src/kernel/type_checker.cpp" },
+    { label: "src/Lean/Elab/", url: "https://github.com/leanprover/lean4/tree/master/src/Lean/Elab" },
+  ],
 };
 
 /* 统一三层竖向架构坐标：
@@ -140,13 +191,36 @@ export const CHAPTERS = [
       ],
     },
     code: [
-      { ln: "01", text: { zh: "theorem one_add_one : 1 + 1 = 2 := by", en: "theorem one_add_one : 1 + 1 = 2 := by" }, tone: "normal" },
+      {
+        ln: "01",
+        text: { zh: "theorem one_add_one : 1 + 1 = 2 := by", en: "theorem one_add_one : 1 + 1 = 2 := by" },
+        tone: "normal",
+        segments: [
+          { text: "theorem one_add_one : " },
+          { text: "1", entityId: "s1_t1", semantic: "const" },
+          { text: " " },
+          { text: "+", entityId: "s1_tp", semantic: "app" },
+          { text: " " },
+          { text: "1", entityId: "s1_t2", semantic: "const" },
+          { text: " " },
+          { text: "=", entityId: "s1_teq", semantic: "proof" },
+          { text: " " },
+          { text: "2", entityId: "s1_tR", semantic: "const" },
+          { text: " := by" },
+        ],
+      },
       { ln: "02", text: { zh: "  rfl  -- 先经前端转译为内核 Expr", en: "  rfl  -- elaborated into kernel Expr first" }, tone: "const", active: true, entityId: "s1_funnel" },
     ],
+    sources: [
+      { label: "src/Lean/Parser/", url: "https://github.com/leanprover/lean4/tree/master/src/Lean/Parser" },
+      { label: "src/Lean/Elab/Tactic/Basic.lean", url: "https://github.com/leanprover/lean4/blob/master/src/Lean/Elab/Tactic/Basic.lean" },
+    ],
     entities: [
-      { id: "s1_t1", semantic: "const", codeText: "1", exprText: "Token.num 1", label: { zh: "数字键块 1", en: "Token 1" }, note: { zh: "表面数字字面量，等待压制为 Expr.lit", en: "Surface numeral awaiting Expr.lit encoding" } },
-      { id: "s1_tp", semantic: "app", codeText: "+", exprText: "HAdd.hAdd", label: { zh: "中缀加号 +", en: "Operator +" }, note: { zh: "表面加号，将展开为柯里化函数应用", en: "Infix operator expanded into curried Expr.app" } },
-      { id: "s1_t2", semantic: "const", codeText: "1", exprText: "Token.num 1", label: { zh: "右侧数字 1", en: "Right Token 1" }, note: { zh: "右侧加数", en: "Right-hand operand" } },
+      { id: "s1_t1", semantic: "const", focusU: 0.02, codeText: "1", exprText: "Token.num 1", label: { zh: "数字键块 1", en: "Token 1" }, note: { zh: "表面数字字面量，等待压制为 Expr.lit", en: "Surface numeral awaiting Expr.lit encoding" } },
+      { id: "s1_tp", semantic: "app", focusU: 0.02, codeText: "+", exprText: "HAdd.hAdd", label: { zh: "中缀加号 +", en: "Operator +" }, note: { zh: "表面加号，将展开为柯里化函数应用", en: "Infix operator expanded into curried Expr.app" } },
+      { id: "s1_t2", semantic: "const", focusU: 0.02, codeText: "1", exprText: "Token.num 1", label: { zh: "右侧数字 1", en: "Right Token 1" }, note: { zh: "右侧加数，依次坠入入口漏斗", en: "Right-hand operand dropping through intake" } },
+      { id: "s1_teq", semantic: "proof", focusU: 0.02, codeText: "=", exprText: "Eq (1 + 1) 2", label: { zh: "等号符号 =", en: "Equality =" }, note: { zh: "中缀等号，转译为内核命题类型 Eq", en: "Infix equality elaborated into kernel Eq type" } },
+      { id: "s1_tR", semantic: "const", focusU: 0.02, codeText: "2", exprText: "Token.num 2", label: { zh: "目标数字 2", en: "Target Token 2" }, note: { zh: "等式右端字面量，随后落入压模管道", en: "RHS numeral descending into the press chute" } },
       { id: "s1_funnel", semantic: "const", codeText: "elab", exprText: "Elaborator → Expr", label: { zh: "编译入口漏斗", en: "Elaborator Funnel" }, note: { zh: "将表面符号转化为严格类型化内核表达式", en: "Translates surface syntax into typed kernel Expr" } },
     ],
     codeTransform: {
@@ -191,13 +265,17 @@ export const CHAPTERS = [
     code: [
       { ln: "01", text: { zh: "-- 若展开为 Peano 后继链：", en: "-- If expanded as unary Peano shells:" }, tone: "muted" },
       { ln: "02", text: { zh: "succ (succ (succ ... (0)))  -- O(n) 内存爆炸", en: "succ (succ (succ ... (0)))  -- O(n) blowup" }, tone: "error", active: true, entityId: "s2_ghost" },
-      { ln: "03", text: { zh: "-- 内核实际表示：", en: "-- Actual kernel representation:" }, tone: "muted" },
+      { ln: "03", text: { zh: "-- 内核实际表示（经由压模引擎）：", en: "-- Actual kernel form (via lit press):" }, tone: "muted", entityId: "s2_press" },
       { ln: "04", text: { zh: "Expr.lit (Literal.natVal 1000000)  -- 单节点 O(1)", en: "Expr.lit (Literal.natVal 1000000)  -- O(1) node" }, tone: "const", entityId: "s2_lit" },
     ],
+    sources: [
+      { label: "src/kernel/expr.h (Expr.lit)", url: "https://github.com/leanprover/lean4/blob/master/src/kernel/expr.h#L82-L96" },
+      { label: "src/Lean/Elab/Term.lean", url: "https://github.com/leanprover/lean4/blob/master/src/Lean/Elab/Term.lean" },
+    ],
     entities: [
-      { id: "s2_press", semantic: "structure", codeText: "mkNatLit", exprText: "Kernel Lit Press", label: { zh: "压模引擎", en: "Press Engine" }, note: { zh: "单步压制表面数字为紧凑字面量", en: "Compiles numerals into compact kernel literals" } },
-      { id: "s2_ghost", semantic: "error", codeText: "succ(...0)", exprText: "1,000,000 × succ", label: { zh: "Peano 虚影链", en: "Peano Ghost Chain" }, note: { zh: "反事实假设：一元后继展开导致的线性膨胀", en: "Counterfactual: linear memory blowup under unary encoding" } },
-      { id: "s2_lit", semantic: "const", codeText: "Expr.lit 1000000", exprText: "Literal.natVal 1000000", label: { zh: "Expr.lit 1000000", en: "Expr.lit 1000000" }, note: { zh: "内核中实际存放的单个字面量节点", en: "Actual compact O(1) literal stored in the kernel" } },
+      { id: "s2_press", semantic: "structure", focusU: 0.65, codeText: "mkNatLit", exprText: "Kernel Lit Press", label: { zh: "压模引擎", en: "Press Engine" }, note: { zh: "单步压制表面数字为紧凑字面量", en: "Compiles numerals into compact kernel literals" } },
+      { id: "s2_ghost", semantic: "error", focusU: 0.42, codeText: "succ(...0)", exprText: "1,000,000 × succ", label: { zh: "Peano 虚影链", en: "Peano Ghost Chain" }, note: { zh: "反事实假设：一元后继展开导致的线性膨胀", en: "Counterfactual: linear memory blowup under unary encoding" } },
+      { id: "s2_lit", semantic: "const", focusU: 0.90, codeText: "Expr.lit 1000000", exprText: "Literal.natVal 1000000", label: { zh: "Expr.lit 1000000", en: "Expr.lit 1000000" }, note: { zh: "内核中实际存放的单个字面量节点", en: "Actual compact O(1) literal stored in the kernel" } },
     ],
     codeTransform: {
       caption: { zh: "百万层后继虚影坍缩为单个紧凑字面量节点", en: "A million unary succ shells collapse into one compact Expr.lit" },
@@ -240,14 +318,33 @@ export const CHAPTERS = [
     },
     code: [
       { ln: "01", text: { zh: "Expr.app", en: "Expr.app" }, tone: "app", active: true, entityId: "s3_outer" },
-      { ln: "02", text: { zh: "  (Expr.app (Expr.const `Nat.add) [L])", en: "  (Expr.app (Expr.const `Nat.add) [L])" }, tone: "app", entityId: "s3_inner" },
+      {
+        ln: "02",
+        text: { zh: "  (Expr.app (Expr.const `Nat.add) [L])", en: "  (Expr.app (Expr.const `Nat.add) [L])" },
+        tone: "app",
+        entityId: "s3_inner",
+        segments: [
+          { text: "  (" },
+          { text: "Expr.app", entityId: "s3_inner", semantic: "app" },
+          { text: " (" },
+          { text: "Expr.const `Nat.add", entityId: "s3_const", semantic: "const" },
+          { text: ") " },
+          { text: "[L]", entityId: "s3_slot_l", semantic: "app" },
+          { text: ")" },
+        ],
+      },
       { ln: "03", text: { zh: "  [R]  -- 任意递归 Expr 槽位", en: "  [R]  -- recursive Expr slot" }, tone: "const", entityId: "s3_slot_r" },
     ],
+    sources: [
+      { label: "src/kernel/expr.h (Expr.app / const)", url: "https://github.com/leanprover/lean4/blob/master/src/kernel/expr.h#L82-L96" },
+      { label: "src/Lean/Elab/Term.lean", url: "https://github.com/leanprover/lean4/blob/master/src/Lean/Elab/Term.lean" },
+    ],
     entities: [
-      { id: "s3_outer", semantic: "app", codeText: "Expr.app", exprText: "Outer App Node", label: { zh: "外层 app 支架", en: "Outer App Bracket" }, note: { zh: "接收第二个参数 [R]", en: "Applies partial function to right argument [R]" } },
-      { id: "s3_inner", semantic: "app", codeText: "Expr.app", exprText: "Inner App Node", label: { zh: "内层 app 支架", en: "Inner App Bracket" }, note: { zh: "将 Nat.add 应用于左参 [L]", en: "Applies Nat.add to left argument [L]" } },
-      { id: "s3_const", semantic: "const", codeText: "const Nat.add", exprText: "Expr.const `Nat.add", label: { zh: "const Nat.add", en: "const Nat.add" }, note: { zh: "指向环境中的自然数加法定义", en: "References Nat.add in the kernel environment" } },
-      { id: "s3_slot_r", semantic: "app", codeText: "[R : Expr]", exprText: "Recursive Slot", label: { zh: "[R] 递归空槽", en: "[R] Recursive Slot" }, note: { zh: "可继续嵌套任意完整 Expr 子树", en: "Accepts any arbitrarily nested Expr tree" } },
+      { id: "s3_outer", semantic: "app", focusU: 0.90, codeText: "Expr.app", exprText: "Outer App Node", label: { zh: "外层 app 支架", en: "Outer App Bracket" }, note: { zh: "接收第二个参数 [R]", en: "Applies partial function to right argument [R]" } },
+      { id: "s3_inner", semantic: "app", focusU: 0.90, codeText: "Expr.app", exprText: "Inner App Node", label: { zh: "内层 app 支架", en: "Inner App Bracket" }, note: { zh: "将 Nat.add 应用于左参 [L]", en: "Applies Nat.add to left argument [L]" } },
+      { id: "s3_const", semantic: "const", focusU: 0.90, codeText: "const Nat.add", exprText: "Expr.const `Nat.add", label: { zh: "const Nat.add", en: "const Nat.add" }, note: { zh: "指向环境中的自然数加法定义", en: "References Nat.add in the kernel environment" } },
+      { id: "s3_slot_l", semantic: "app", focusU: 0.90, codeText: "[L : Expr]", exprText: "Left Arg Socket", label: { zh: "[L] 左参空槽", en: "[L] Left Arg Slot" }, note: { zh: "承接加法的第一个自然数参数", en: "Holds the first argument to Nat.add" } },
+      { id: "s3_slot_r", semantic: "app", focusU: 0.90, codeText: "[R : Expr]", exprText: "Recursive Slot", label: { zh: "[R] 递归空槽", en: "[R] Recursive Slot" }, note: { zh: "可继续嵌套任意完整 Expr 子树", en: "Accepts any arbitrarily nested Expr tree" } },
     ],
     codeTransform: {
       caption: { zh: "3D 双层机械支架直接投影为柯里化 Expr.app 语法", en: "3D curried mechanical yokes flatten directly into Expr.app syntax" },
@@ -293,6 +390,10 @@ export const CHAPTERS = [
       { ln: "01", text: { zh: "lhs := app (app (const Nat.add) (lit 1)) (lit 1)", en: "lhs := app (app (const Nat.add) (lit 1)) (lit 1)" }, tone: "app", entityId: "s4_tree" },
       { ln: "02", text: { zh: "rhs := lit 2", en: "rhs := lit 2" }, tone: "const", entityId: "s4_lit2" },
       { ln: "03", text: { zh: "isStructEq lhs rhs == false  -- 外形不匹配", en: "isStructEq lhs rhs == false  -- shape mismatch" }, tone: "error", active: true, entityId: "s4_lock" },
+    ],
+    sources: [
+      { label: "src/kernel/expr_eq_fn.cpp", url: "https://github.com/leanprover/lean4/blob/master/src/kernel/expr_eq_fn.cpp#L54-L90" },
+      { label: "src/Init/Prelude.lean (Eq.refl)", url: "https://github.com/leanprover/lean4/blob/master/src/Init/Prelude.lean" },
     ],
     entities: [
       { id: "s4_tree", semantic: "app", codeText: "app (app Nat.add 1) 1", exprText: "5-Node App Tree", label: { zh: "1 + 1 五节点树", en: "1 + 1 App Tree" }, note: { zh: "尚未规约的加法应用树", en: "Unreduced 5-node application tree" } },
@@ -343,10 +444,13 @@ export const CHAPTERS = [
       { ln: "02", text: { zh: "  |> reduce_nat  -- 头部为 Nat.add 且参数皆为 lit", en: "  |> reduce_nat  -- head Nat.add + literal args" }, tone: "lambda", entityId: "s5_rail" },
       { ln: "03", text: { zh: "  => Expr.lit 2  -- 折叠产出单节点", en: "  => Expr.lit 2  -- folded to single literal" }, tone: "const", entityId: "s5_result" },
     ],
+    sources: [
+      { label: "src/kernel/type_checker.cpp (whnf / reduce_nat)", url: "https://github.com/leanprover/lean4/blob/master/src/kernel/type_checker.cpp#L173-L187" },
+    ],
     entities: [
-      { id: "s5_gantry", semantic: "lambda", codeText: "whnf", exprText: "Head Scanner", label: { zh: "whnf 扫描龙门", en: "whnf Gantry" }, note: { zh: "递归定位应用树头部符号与参数形态", en: "Walks down the app spine to inspect head & args" } },
-      { id: "s5_rail", semantic: "lambda", codeText: "reduce_nat", exprText: "Fast Nat Folder", label: { zh: "reduce_nat 通道", en: "reduce_nat Path" }, note: { zh: "内核特化大整数折叠快速通道", en: "Kernel fast-path folder for concrete Nat literals" } },
-      { id: "s5_result", semantic: "const", codeText: "Expr.lit 2", exprText: "Reduced Literal", label: { zh: "规约产物 lit 2", en: "Reduced lit 2" }, note: { zh: "1 + 1 规约后的范式结果", en: "Normalized result of reducing 1 + 1" } },
+      { id: "s5_gantry", semantic: "lambda", focusU: 0.36, codeText: "whnf", exprText: "Head Scanner", label: { zh: "whnf 扫描龙门", en: "whnf Gantry" }, note: { zh: "递归定位应用树头部符号与参数形态", en: "Walks down the app spine to inspect head & args" } },
+      { id: "s5_rail", semantic: "lambda", focusU: 0.68, codeText: "reduce_nat", exprText: "Fast Nat Folder", label: { zh: "reduce_nat 通道", en: "reduce_nat Path" }, note: { zh: "内核特化大整数折叠快速通道", en: "Kernel fast-path folder for concrete Nat literals" } },
+      { id: "s5_result", semantic: "const", focusU: 0.92, codeText: "Expr.lit 2", exprText: "Reduced Literal", label: { zh: "规约产物 lit 2", en: "Reduced lit 2" }, note: { zh: "1 + 1 规约后的范式结果", en: "Normalized result of reducing 1 + 1" } },
     ],
     codeTransform: {
       caption: { zh: "whnf 扫描定位 Nat.add 并经 reduce_nat 折叠为 Expr.lit 2", en: "whnf locates Nat.add and folds via reduce_nat into Expr.lit 2" },
@@ -388,8 +492,25 @@ export const CHAPTERS = [
       ],
     },
     code: [
-      { ln: "01", text: { zh: "isDefEq (lit 2) (lit 2) = true", en: "isDefEq (lit 2) (lit 2) = true" }, tone: "lambda", entityId: "s6_pins" },
+      {
+        ln: "01",
+        text: { zh: "isDefEq (lit 2) (lit 2) = true", en: "isDefEq (lit 2) (lit 2) = true" },
+        tone: "lambda",
+        entityId: "s6_pins",
+        segments: [
+          { text: "isDefEq", entityId: "s6_pins", semantic: "lambda" },
+          { text: " (" },
+          { text: "lit 2", entityId: "s6_left", semantic: "const" },
+          { text: ") (" },
+          { text: "lit 2", entityId: "s6_right", semantic: "const" },
+          { text: ") = true" },
+        ],
+      },
       { ln: "02", text: { zh: "Eq.refl (Expr.lit 2) : 1 + 1 = 2  ✓", en: "Eq.refl (Expr.lit 2) : 1 + 1 = 2  ✓" }, tone: "proof", active: true, entityId: "s6_core" },
+    ],
+    sources: [
+      { label: "src/kernel/type_checker.cpp (is_def_eq)", url: "https://github.com/leanprover/lean4/blob/master/src/kernel/type_checker.cpp" },
+      { label: "src/Init/Prelude.lean (Eq.refl)", url: "https://github.com/leanprover/lean4/blob/master/src/Init/Prelude.lean" },
     ],
     entities: [
       { id: "s6_left", semantic: "const", codeText: "Expr.lit 2", exprText: "Normalized LHS", label: { zh: "左侧 lit 2", en: "Left lit 2" }, note: { zh: "1 + 1 规约后的左钥匙", en: "Reduced left key from 1 + 1" } },
@@ -442,10 +563,14 @@ export const CHAPTERS = [
       { ln: "02", text: { zh: "ALU: ADD (fvar x) 0  -> ✗ REJECTED", en: "ALU: ADD (fvar x) 0  -> ✗ REJECTED" }, tone: "error", active: true, entityId: "s7_gate" },
       { ln: "03", text: { zh: "Expr: app (app Nat.add (fvar x)) (lit 0)  -- 保留符号", en: "Expr: app (app Nat.add (fvar x)) (lit 0)  -- symbolic" }, tone: "const", entityId: "s7_fvar" },
     ],
+    sources: [
+      { label: "src/Lean/Compiler/IR/", url: "https://github.com/leanprover/lean4/tree/master/src/Lean/Compiler/IR" },
+      { label: "src/runtime/object.h", url: "https://github.com/leanprover/lean4/blob/master/src/runtime/object.h" },
+    ],
     entities: [
-      { id: "s7_alu", semantic: "app", codeText: "ADD 0001, 0001", exprText: "Hardware Bit Adder", label: { zh: "8-BIT CPU ALU", en: "8-BIT CPU ALU" }, note: { zh: "仅接受确定二进制位的硬件电路", en: "Silicon adder that operates strictly on raw bits" } },
-      { id: "s7_gate", semantic: "error", codeText: "ONLY 0/1", exprText: "Bit-Only Barrier", label: { zh: "比特门禁", en: "Bit Barrier" }, note: { zh: "无法吞吐未求值的抽象符号", en: "Cannot accept unevaluated symbolic variables" } },
-      { id: "s7_fvar", semantic: "paper", codeText: "Expr.fvar x", exprText: "Opaque Symbolic Box", label: { zh: "密封盒 fvar x", en: "Sealed fvar x" }, note: { zh: "暖纸白独立符号实体：代表任意自然数 x", en: "Opaque free variable standing for any natural number x" } },
+      { id: "s7_alu", semantic: "app", focusU: 0.28, codeText: "ADD 0001, 0001", exprText: "Hardware Bit Adder", label: { zh: "8-BIT CPU ALU", en: "8-BIT CPU ALU" }, note: { zh: "仅接受确定二进制位的硬件电路", en: "Silicon adder that operates strictly on raw bits" } },
+      { id: "s7_gate", semantic: "error", focusU: 0.72, codeText: "ONLY 0/1", exprText: "Bit-Only Barrier", label: { zh: "比特门禁", en: "Bit Barrier" }, note: { zh: "无法吞吐未求值的抽象符号", en: "Cannot accept unevaluated symbolic variables" } },
+      { id: "s7_fvar", semantic: "paper", focusU: 0.72, codeText: "Expr.fvar x", exprText: "Opaque Symbolic Box", label: { zh: "密封盒 fvar x", en: "Sealed fvar x" }, note: { zh: "暖纸白独立符号实体：代表任意自然数 x", en: "Opaque free variable standing for any natural number x" } },
     ],
     codeTransform: {
       caption: { zh: "硬件电路拒绝抽象符号，Expr 用自由变量 fvar x 承载任意性", en: "Silicon rejects abstract symbols; Expr carries arbitrary x as fvar x" },
@@ -489,13 +614,29 @@ export const CHAPTERS = [
     code: [
       { ln: "01", text: { zh: "Nat.add a 0       = a                 -- .zero ✓", en: "Nat.add a 0       = a                 -- .zero ✓" }, tone: "lambda", entityId: "s8_zero" },
       { ln: "02", text: { zh: "Nat.add a (b + 1) = (Nat.add a b) + 1 -- .succ", en: "Nat.add a (b + 1) = (Nat.add a b) + 1 -- .succ" }, tone: "app", entityId: "s8_succ" },
-      { ln: "03", text: { zh: "0 + x : 右槽是不透明 fvar x  -- ✗ STUCK", en: "0 + x : right arg is opaque fvar x  -- ✗ STUCK" }, tone: "error", active: true, entityId: "s8_scanner" },
+      {
+        ln: "03",
+        text: { zh: "0 + x : 右槽是不透明 fvar x  -- ✗ STUCK", en: "0 + x : right arg is opaque fvar x  -- ✗ STUCK" },
+        tone: "error",
+        active: true,
+        entityId: "s8_scanner",
+        segments: [
+          { text: "0 + x : " },
+          { text: "fvar x", entityId: "s8_fvar", semantic: "paper" },
+          { text: "  -- " },
+          { text: "✗ STUCK", entityId: "s8_scanner", semantic: "error" },
+        ],
+      },
+    ],
+    sources: [
+      { label: "src/Init/Prelude.lean (Nat.add)", url: "https://github.com/leanprover/lean4/blob/master/src/Init/Prelude.lean" },
+      { label: "src/kernel/type_checker.cpp", url: "https://github.com/leanprover/lean4/blob/master/src/kernel/type_checker.cpp" },
     ],
     entities: [
-      { id: "s8_scanner", semantic: "error", codeText: "match rhs", exprText: "Right-Arg Scanner", label: { zh: "右槽读头", en: "Right-Arg Reader" }, note: { zh: "只检测右侧参数构造子来决定拨叉方向", en: "Inspects only the right slot constructor to switch rails" } },
-      { id: "s8_fvar", semantic: "paper", codeText: "fvar x", exprText: "Opaque Right Arg", label: { zh: "右槽 fvar x", en: "Right Slot fvar x" }, note: { zh: "不透明未知数导致模式匹配卡住", en: "Opaque variable blocks pattern matching" } },
-      { id: "s8_zero", semantic: "lambda", codeText: "| 0 => a", exprText: ".zero Branch", label: { zh: ".zero 分支轨", en: ".zero Track" }, note: { zh: "x + 0 命中此轨直接化简为 x", en: "Base-case branch reducing x + 0 directly to x" } },
-      { id: "s8_succ", semantic: "app", codeText: "| b+1 => ...", exprText: ".succ Branch", label: { zh: ".succ 分支轨", en: ".succ Track" }, note: { zh: "右参为后继时进入递归分支", en: "Recursive branch triggered on successor values" } },
+      { id: "s8_scanner", semantic: "error", focusU: 0.62, codeText: "match rhs", exprText: "Right-Arg Scanner", label: { zh: "右槽读头", en: "Right-Arg Reader" }, note: { zh: "只检测右侧参数构造子来决定拨叉方向", en: "Inspects only the right slot constructor to switch rails" } },
+      { id: "s8_fvar", semantic: "paper", focusU: 0.62, codeText: "fvar x", exprText: "Opaque Right Arg", label: { zh: "右槽 fvar x", en: "Right Slot fvar x" }, note: { zh: "不透明未知数导致模式匹配卡住", en: "Opaque variable blocks pattern matching" } },
+      { id: "s8_zero", semantic: "lambda", focusU: 0.62, codeText: "| 0 => a", exprText: ".zero Branch", label: { zh: ".zero 分支轨", en: ".zero Track" }, note: { zh: "x + 0 命中此轨直接化简为 x", en: "Base-case branch reducing x + 0 directly to x" } },
+      { id: "s8_succ", semantic: "app", focusU: 0.62, codeText: "| b+1 => ...", exprText: ".succ Branch", label: { zh: ".succ 分支轨", en: ".succ Track" }, note: { zh: "右参为后继时进入递归分支", en: "Recursive branch triggered on successor values" } },
     ],
     codeTransform: {
       caption: { zh: "右参为不透明 fvar x 时，模式匹配分拣机无法决定分支", en: "With opaque fvar x on the right, pattern matching cannot choose a branch" },
@@ -538,15 +679,19 @@ export const CHAPTERS = [
       ],
     },
     code: [
-      { ln: "01", text: { zh: "theorem zero_add (x : Nat) : 0 + x = x := by", en: "theorem zero_add (x : Nat) : 0 + x = x := by" }, tone: "normal" },
+      { ln: "01", text: { zh: "theorem zero_add (x : Nat) : 0 + x = x := by", en: "theorem zero_add (x : Nat) : 0 + x = x := by" }, tone: "normal", entityId: "s9_split" },
       { ln: "02", text: { zh: "  induction x with", en: "  induction x with" }, tone: "proof", active: true, entityId: "s9_split" },
       { ln: "03", text: { zh: "  | zero      => rfl  -- Case 1: x = 0", en: "  | zero      => rfl  -- Case 1: x = 0" }, tone: "lambda", entityId: "s9_c0" },
       { ln: "04", text: { zh: "  | succ k ih => ...  -- Case 2: x = k + 1", en: "  | succ k ih => ...  -- Case 2: x = k + 1" }, tone: "app", entityId: "s9_c1" },
     ],
+    sources: [
+      { label: "src/Init/Prelude.lean (Nat.add)", url: "https://github.com/leanprover/lean4/blob/master/src/Init/Prelude.lean" },
+      { label: "src/kernel/inductive.cpp (Nat.rec)", url: "https://github.com/leanprover/lean4/blob/master/src/kernel/inductive.cpp" },
+    ],
     entities: [
-      { id: "s9_split", semantic: "proof", codeText: "induction x", exprText: "Case Split Hub", label: { zh: "分叉枢纽", en: "Case-Split Hub" }, note: { zh: "人为拆解未知数 x 的两种可能构造", en: "Explicitly splits arbitrary x into its constructors" } },
-      { id: "s9_c0", semantic: "lambda", codeText: "| zero => rfl", exprText: "Base Case Branch", label: { zh: "Case 1: x = 0", en: "Case 1: x = 0" }, note: { zh: "落入 .zero 轨道，rfl 直接成立", en: "Enters .zero rail where rfl closes immediately" } },
-      { id: "s9_c1", semantic: "app", codeText: "| succ k ih =>", exprText: "Inductive Step", label: { zh: "Case 2: x = k + 1", en: "Case 2: x = k + 1" }, note: { zh: "落入 .succ 轨道，由归纳假设推进", en: "Enters .succ rail powered by induction hypothesis ih" } },
+      { id: "s9_split", semantic: "proof", focusU: 0.72, codeText: "induction x", exprText: "Case Split Hub", label: { zh: "分叉枢纽", en: "Case-Split Hub" }, note: { zh: "人为拆解未知数 x 的两种可能构造", en: "Explicitly splits arbitrary x into its constructors" } },
+      { id: "s9_c0", semantic: "lambda", focusU: 0.72, codeText: "| zero => rfl", exprText: "Base Case Branch", label: { zh: "Case 1: x = 0", en: "Case 1: x = 0" }, note: { zh: "落入 .zero 轨道，rfl 直接成立", en: "Enters .zero rail where rfl closes immediately" } },
+      { id: "s9_c1", semantic: "app", focusU: 0.72, codeText: "| succ k ih =>", exprText: "Inductive Step", label: { zh: "Case 2: x = k + 1", en: "Case 2: x = k + 1" }, note: { zh: "落入 .succ 轨道，由归纳假设推进", en: "Enters .succ rail powered by induction hypothesis ih" } },
     ],
     codeTransform: {
       caption: { zh: "卡死的分拣道岔直接升维为数学归纳法的双分支证明", en: "The stalled sorter lifts directly into a two-branch induction proof" },

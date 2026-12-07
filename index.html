@@ -184,6 +184,71 @@
       margin-top: 6px;
       color: var(--text-primary);
     }
+
+    /* 左侧栏资源直链条（Bilibili / YouTube / GitHub 源码） */
+    .resource-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .res-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 3px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-decoration: none;
+      transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+      white-space: nowrap;
+    }
+    .res-link:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-elevated);
+    }
+    .res-link.is-bili:hover { border-color: var(--accent-const); color: var(--accent-const); }
+    .res-link.is-yt:hover   { border-color: var(--accent-error); color: var(--accent-error); }
+    .res-link.is-src:hover  { border-color: var(--accent-lambda); color: var(--accent-lambda); }
+    .res-link svg { display: block; flex-shrink: 0; opacity: 0.85; }
+    .res-link .arrow { opacity: 0.55; font-size: 10px; }
+
+    .source-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .src-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 3px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-canvas);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-decoration: none;
+      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    }
+    .src-chip:hover {
+      border-color: var(--accent-const);
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+    }
+    .src-chip .src-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent-lambda);
+      flex-shrink: 0;
+    }
     .ch-body {
       display: flex;
       flex-direction: column;
@@ -228,6 +293,42 @@
     }
     .code-line.interactive { cursor: pointer; }
     .code-line.interactive:hover { background: var(--bg-elevated); color: var(--text-primary); }
+    .code-line.is-linked {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      outline: 1px solid var(--border-strong);
+    }
+    .code-line.tone-const.is-linked  { background: var(--fill-const);  outline-color: var(--accent-const); }
+    .code-line.tone-lambda.is-linked { background: var(--fill-lambda); outline-color: var(--accent-lambda); }
+    .code-line.tone-app.is-linked    { background: var(--fill-app);    outline-color: var(--accent-app); }
+    .code-line.tone-proof.is-linked  { background: var(--fill-proof);  outline-color: var(--accent-proof); }
+    .code-line.tone-error.is-linked  { background: var(--accent-error-subtle); outline-color: var(--accent-error); }
+
+    .code-tok {
+      display: inline-block;
+      padding: 0 3px;
+      margin: 0 -1px;
+      border-radius: 2px;
+      border-bottom: 1px dashed var(--border-strong);
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, outline-color 0.12s ease;
+    }
+    .code-tok.sem-const  { border-bottom-color: var(--accent-const); }
+    .code-tok.sem-lambda { border-bottom-color: var(--accent-lambda); }
+    .code-tok.sem-app    { border-bottom-color: var(--accent-app); }
+    .code-tok.sem-proof  { border-bottom-color: var(--accent-proof); }
+    .code-tok.sem-error  { border-bottom-color: var(--accent-error); }
+    .code-tok:hover,
+    .code-tok.is-linked {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      outline: 1px solid var(--border-strong);
+    }
+    .code-tok.sem-const.is-linked,  .code-tok.sem-const:hover  { background: var(--fill-const);  outline-color: var(--accent-const); }
+    .code-tok.sem-lambda.is-linked, .code-tok.sem-lambda:hover { background: var(--fill-lambda); outline-color: var(--accent-lambda); }
+    .code-tok.sem-app.is-linked,    .code-tok.sem-app:hover    { background: var(--fill-app);    outline-color: var(--accent-app); }
+    .code-tok.sem-proof.is-linked,  .code-tok.sem-proof:hover  { background: var(--fill-proof);  outline-color: var(--accent-proof); color: var(--accent-proof); }
+    .code-tok.sem-error.is-linked,  .code-tok.sem-error:hover  { background: var(--accent-error-subtle); outline-color: var(--accent-error); }
     .code-line .ln { opacity: 0.45; user-select: none; min-width: 18px; }
     .code-line .txt { white-space: pre-wrap; word-break: break-word; }
     .code-line.tone-normal { color: var(--text-primary); }
@@ -264,6 +365,13 @@
       transition: border-color 0.14s ease, background 0.14s ease;
     }
     .entity-row:hover { border-color: var(--border-strong); background: var(--bg-elevated); }
+    .entity-row.is-linked { border-color: var(--text-primary); background: var(--bg-elevated); }
+    .entity-row.sem-const.is-linked  { border-color: var(--accent-const);  background: var(--fill-const); }
+    .entity-row.sem-lambda.is-linked { border-color: var(--accent-lambda); background: var(--fill-lambda); }
+    .entity-row.sem-app.is-linked    { border-color: var(--accent-app);    background: var(--fill-app); }
+    .entity-row.sem-proof.is-linked  { border-color: var(--accent-proof);  background: var(--fill-proof); }
+    .entity-row.sem-error.is-linked  { border-color: var(--accent-error);  background: var(--accent-error-subtle); }
+    .entity-row.is-pinned .entity-code { border-color: currentColor; color: var(--text-primary); font-weight: 600; }
     .entity-row.sem-error { border-style: dashed; border-color: var(--accent-error); }
     .entity-dot { width: 8px; height: 8px; border-radius: 2px; margin-top: 5px; }
     .sem-const  .entity-dot { background: var(--accent-const); }
@@ -316,21 +424,28 @@
       font-weight: 500;
       letter-spacing: 0.02em;
     }
-    .cad-leader.sem-const  polyline { stroke: var(--accent-const); }
+    .cad-leader.sem-const  polyline, .cad-leader.sem-const  path.cad-bracket { stroke: var(--accent-const); }
     .cad-leader.sem-const  circle   { fill: var(--accent-const); }
     .cad-leader.sem-const  text     { fill: var(--text-primary); }
-    .cad-leader.sem-lambda polyline { stroke: var(--accent-lambda); }
+    .cad-leader.sem-lambda polyline, .cad-leader.sem-lambda path.cad-bracket { stroke: var(--accent-lambda); }
     .cad-leader.sem-lambda circle   { fill: var(--accent-lambda); }
     .cad-leader.sem-lambda text     { fill: var(--text-primary); }
-    .cad-leader.sem-app    polyline { stroke: var(--accent-app); }
+    .cad-leader.sem-app    polyline, .cad-leader.sem-app    path.cad-bracket { stroke: var(--accent-app); }
     .cad-leader.sem-app    circle   { fill: var(--accent-app); }
     .cad-leader.sem-app    text     { fill: var(--text-primary); }
-    .cad-leader.sem-error  polyline { stroke: var(--accent-error); }
+    .cad-leader.sem-error  polyline, .cad-leader.sem-error  path.cad-bracket { stroke: var(--accent-error); }
     .cad-leader.sem-error  circle   { fill: var(--accent-error); }
     .cad-leader.sem-error  text     { fill: var(--accent-error); }
-    .cad-leader.sem-proof  polyline { stroke: var(--accent-proof); }
+    .cad-leader.sem-proof  polyline, .cad-leader.sem-proof  path.cad-bracket { stroke: var(--accent-proof); }
     .cad-leader.sem-proof  circle   { fill: var(--accent-proof); }
     .cad-leader.sem-proof  text     { fill: var(--accent-proof); }
+    .cad-leader.sem-paper  polyline, .cad-leader.sem-paper  path.cad-bracket { stroke: var(--text-primary); }
+    .cad-leader.sem-paper  circle   { fill: var(--text-primary); }
+    .cad-leader.sem-paper  text     { fill: var(--text-primary); }
+    .cad-leader.sem-structure polyline, .cad-leader.sem-structure path.cad-bracket { stroke: var(--border-strong); }
+    .cad-leader.sem-structure circle { fill: var(--text-primary); }
+    .cad-leader.sem-structure text   { fill: var(--text-primary); }
+    .cad-leader.is-focused text { font-weight: 600; }
 
     /* 全景模式下的极简可点击工位大头针（细线标牌，非悬浮窗口） */
     #overview-pins {
@@ -561,6 +676,7 @@
         <div>
           <div class="ch-eyebrow" id="ch-subtitle"></div>
           <h1 class="ch-title" id="ch-title"></h1>
+          <div class="resource-bar" id="resource-bar"></div>
         </div>
 
         <div class="ch-body" id="ch-narrative"></div>
@@ -568,9 +684,10 @@
         <div id="section-code">
           <div class="pane-section-title">
             <span id="lbl-code-sec">KERNEL EXPRESSION / LEAN 4</span>
-            <span id="lbl-hover-hint">悬停定位 3D</span>
+            <span id="lbl-hover-hint">悬停 / 点击联动 3D</span>
           </div>
           <div class="code-block" id="ch-code"></div>
+          <div class="source-links" id="ch-sources"></div>
         </div>
 
         <div id="section-entities">
@@ -604,15 +721,17 @@
   </div>
 
   <script type="module">
-    import { CHAPTERS, UI_STRINGS } from "./model/rfl-model.mjs";
+    import { CHAPTERS, UI_STRINGS, SITE_LINKS } from "./model/rfl-model.mjs";
     import { createInstrumentController } from "./engine/stage-controller.mjs";
 
     const stepCounter = document.getElementById("step-counter");
     const statusTag = document.getElementById("status-tag");
     const chSubtitle = document.getElementById("ch-subtitle");
     const chTitle = document.getElementById("ch-title");
+    const resourceBar = document.getElementById("resource-bar");
     const chNarrative = document.getElementById("ch-narrative");
     const chCode = document.getElementById("ch-code");
+    const chSources = document.getElementById("ch-sources");
     const chEntities = document.getElementById("ch-entities");
     const sectionCode = document.getElementById("section-code");
     const stepRuler = document.getElementById("step-ruler");
@@ -652,6 +771,52 @@
       return btn;
     });
 
+    const ICON_VIDEO = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`;
+    const ICON_CODE = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>`;
+
+    function renderResourceBar(isOverview) {
+      const S = UI_STRINGS[currentLang];
+      const ep02 = SITE_LINKS.videos.ep02;
+      const ep01 = SITE_LINKS.videos.ep01;
+      const items = [
+        `<a class="res-link is-bili" href="${ep02.bilibiliUrl}" target="_blank" rel="noopener noreferrer" title="${t(ep02.title)}">${ICON_VIDEO}<span>${S.links.bilibili} · ${ep02.code}</span><span class="arrow">↗</span></a>`,
+        `<a class="res-link is-yt" href="${ep02.youtubeUrl}" target="_blank" rel="noopener noreferrer" title="${t(ep02.title)}">${ICON_VIDEO}<span>${S.links.youtube} · ${ep02.code}</span><span class="arrow">↗</span></a>`,
+        `<a class="res-link is-src" href="${SITE_LINKS.repoUrl}" target="_blank" rel="noopener noreferrer" title="GitHub: cybernagle/learn-lean-from-scratch">${ICON_CODE}<span>${S.links.repo}</span><span class="arrow">↗</span></a>`,
+      ];
+      if (isOverview) {
+        items.push(
+          `<a class="res-link is-bili" href="${ep01.bilibiliUrl}" target="_blank" rel="noopener noreferrer" title="${t(ep01.title)}">${ICON_VIDEO}<span>${S.links.bilibili} · ${ep01.code}</span><span class="arrow">↗</span></a>`,
+          `<a class="res-link is-yt" href="${ep01.youtubeUrl}" target="_blank" rel="noopener noreferrer" title="${t(ep01.title)}">${ICON_VIDEO}<span>${S.links.youtube} · ${ep01.code}</span><span class="arrow">↗</span></a>`,
+          `<a class="res-link is-src" href="${SITE_LINKS.lean4KernelUrl}" target="_blank" rel="noopener noreferrer" title="leanprover/lean4 src/kernel">${ICON_CODE}<span>Lean 4 Kernel</span><span class="arrow">↗</span></a>`,
+        );
+      }
+      resourceBar.innerHTML = items.join("");
+    }
+
+    function syncLinkedHighlights(activeId, pinnedId) {
+      const S = UI_STRINGS[currentLang];
+      const hoverHintEl = document.getElementById("lbl-hover-hint");
+      if (hoverHintEl) {
+        hoverHintEl.textContent = pinnedId ? S.pinnedHint : S.hoverHint;
+      }
+      chCode.querySelectorAll(".code-line").forEach((el) => {
+        const lid = el.dataset.entityId || "";
+        const hasChildMatch = activeId && el.querySelector(`.code-tok[data-entity-id="${activeId}"]`);
+        el.classList.toggle("is-linked", !!activeId && (lid === activeId || !!hasChildMatch));
+        el.classList.toggle("is-pinned", !!pinnedId && lid === pinnedId);
+      });
+      chCode.querySelectorAll(".code-tok").forEach((el) => {
+        const tid = el.dataset.entityId || "";
+        el.classList.toggle("is-linked", !!activeId && tid === activeId);
+        el.classList.toggle("is-pinned", !!pinnedId && tid === pinnedId);
+      });
+      chEntities.querySelectorAll(".entity-row").forEach((el) => {
+        const eid = el.dataset.entityId || "";
+        el.classList.toggle("is-linked", !!activeId && eid === activeId);
+        el.classList.toggle("is-pinned", !!pinnedId && eid === pinnedId);
+      });
+    }
+
     function renderLeftPanel() {
       const S = UI_STRINGS[currentLang];
       const st = ctrl.getState();
@@ -663,6 +828,7 @@
         statusTag.className = "status-tag sem-const";
         chSubtitle.textContent = S.overviewBanner.eyebrow;
         chTitle.textContent = S.overviewBanner.title;
+        renderResourceBar(true);
         chNarrative.innerHTML = S.overviewBanner.body.map((p) => `<p>${p}</p>`).join("");
         sectionCode.style.display = "none";
 
@@ -692,7 +858,7 @@
 
       sectionCode.style.display = "";
       document.getElementById("lbl-code-sec").textContent = S.codeSection;
-      document.getElementById("lbl-hover-hint").textContent = S.hoverHint;
+      document.getElementById("lbl-hover-hint").textContent = st.pinnedEntityId ? S.pinnedHint : S.hoverHint;
       document.getElementById("lbl-ent-sec").textContent = S.entitySection;
       document.getElementById("lbl-ent-hint").textContent = S.entityHint;
 
@@ -701,24 +867,59 @@
       statusTag.className = `status-tag sem-${ch.status}`;
       chSubtitle.textContent = `${ch.id} · ${t(ch.subtitle)}`;
       chTitle.textContent = t(ch.title);
+      renderResourceBar(false);
       chNarrative.innerHTML = ch.narrative[currentLang].map((p) => `<p>${p}</p>`).join("");
 
       chCode.innerHTML = "";
       ch.code.forEach((line) => {
         const div = document.createElement("div");
-        div.className = `code-line tone-${line.tone || "normal"}${line.active ? " is-active" : ""}${line.entityId ? " interactive" : ""}`;
-        div.innerHTML = `<span class="ln">${line.ln}</span><span class="txt">${t(line.text)}</span>`;
+        const hasInteractive = !!(line.entityId || (line.segments && line.segments.some((s) => s.entityId)));
+        div.className = `code-line tone-${line.tone || "normal"}${line.active ? " is-active" : ""}${hasInteractive ? " interactive" : ""}`;
+        if (line.entityId) div.dataset.entityId = line.entityId;
+
+        const lnSpan = document.createElement("span");
+        lnSpan.className = "ln";
+        lnSpan.textContent = line.ln;
+        const txtSpan = document.createElement("span");
+        txtSpan.className = "txt";
+
+        if (line.segments) {
+          line.segments.forEach((seg) => {
+            if (seg.entityId) {
+              const tok = document.createElement("span");
+              tok.className = `code-tok sem-${seg.semantic || "const"}`;
+              tok.dataset.entityId = seg.entityId;
+              tok.textContent = seg.text;
+              tok.addEventListener("mouseenter", (e) => { e.stopPropagation(); ctrl.setHoveredEntity(seg.entityId); });
+              tok.addEventListener("mouseleave", (e) => { e.stopPropagation(); ctrl.setHoveredEntity(null); });
+              tok.addEventListener("click", (e) => { e.stopPropagation(); ctrl.togglePinnedEntity(seg.entityId); });
+              txtSpan.appendChild(tok);
+            } else {
+              txtSpan.appendChild(document.createTextNode(seg.text));
+            }
+          });
+        } else {
+          txtSpan.textContent = t(line.text);
+        }
+
+        div.append(lnSpan, txtSpan);
         if (line.entityId) {
           div.addEventListener("mouseenter", () => ctrl.setHoveredEntity(line.entityId));
           div.addEventListener("mouseleave", () => ctrl.setHoveredEntity(null));
+          div.addEventListener("click", () => ctrl.togglePinnedEntity(line.entityId));
         }
         chCode.appendChild(div);
       });
+
+      chSources.innerHTML = (ch.sources || [])
+        .map((src) => `<a class="src-chip" href="${src.url}" target="_blank" rel="noopener noreferrer" title="leanprover/lean4 · ${src.label}"><span class="src-dot"></span><span>${src.label}</span><span>↗</span></a>`)
+        .join("");
 
       chEntities.innerHTML = "";
       ch.entities.forEach((ent) => {
         const row = document.createElement("div");
         row.className = `entity-row sem-${ent.semantic}`;
+        row.dataset.entityId = ent.id;
         row.innerHTML = `
           <span class="entity-dot"></span>
           <div>
@@ -729,8 +930,11 @@
         `;
         row.addEventListener("mouseenter", () => ctrl.setHoveredEntity(ent.id));
         row.addEventListener("mouseleave", () => ctrl.setHoveredEntity(null));
+        row.addEventListener("click", () => ctrl.togglePinnedEntity(ent.id));
         chEntities.appendChild(row);
       });
+
+      syncLinkedHighlights(st.activeEntityId, st.pinnedEntityId);
     }
 
     function syncUI() {
@@ -789,6 +993,10 @@
         syncUI();
       },
       onViewModeChange: () => syncUI(),
+      onEntityFocusChange: (activeId, { pinnedId }) => {
+        if (!ctrl) return;
+        syncLinkedHighlights(activeId, pinnedId);
+      },
       onProgressChange: (u) => {
         const bar = tickEls[activeIdx]?.querySelector(".prog-bar");
         if (bar) bar.style.width = `${(u * 100).toFixed(1)}%`;
@@ -860,6 +1068,8 @@
         ctrl.setViewMode("ortho");
       } else if (e.key === "3") {
         ctrl.setViewMode("code");
+      } else if (e.key === "Escape") {
+        ctrl.setPinnedEntity(null);
       }
     });
 
@@ -870,6 +1080,7 @@
       setLang: (l) => { currentLang = l; ctrl.setLang(l); syncUI(); },
       setProgress: (u) => { ctrl.setPlaying(false); ctrl.setProgress(u); ctrl.renderInstant(); },
       setHoveredEntity: (id) => { ctrl.setHoveredEntity(id); ctrl.renderInstant(); },
+      setPinnedEntity: (id) => { ctrl.setPinnedEntity(id); ctrl.renderInstant(); },
       renderInstant: () => ctrl.renderInstant(),
     };
   </script>

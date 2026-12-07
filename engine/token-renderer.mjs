@@ -199,18 +199,18 @@ void main() {
     col = mix(uBgColor, col, 0.34);
   }
 
-  // 实体焦点高亮 / 背景微弱退让
+  // 实体焦点高亮 / 背景柔和退让（零辉光，高对比建筑工程聚焦）
   vec3 edgeCol = uEdgeColor;
   float edgeW = uEdgeWeight;
   if (uHighlight > 0.01) {
-    vec3 liftTarget = uIsLight > 0.5 ? vec3(0.06) : vec3(1.0);
-    edgeCol = mix(edgeCol, liftTarget, 0.38 * uHighlight);
-    col = mix(col, edgeCol, 0.14 * uHighlight);
-    edgeW = max(edgeW, 1.32);
+    vec3 liftTarget = uIsLight > 0.5 ? vec3(0.02) : vec3(1.0);
+    edgeCol = mix(edgeCol, liftTarget, 0.62 * uHighlight);
+    col = mix(col, edgeCol, 0.28 * uHighlight);
+    edgeW = max(edgeW, 1.88);
   } else if (uDim > 0.01) {
-    col = mix(col, uBgColor, 0.34 * uDim);
-    edgeCol = mix(edgeCol, uBgColor, 0.42 * uDim);
-    edgeW *= (1.0 - 0.35 * uDim);
+    col = mix(col, uBgColor, 0.56 * uDim);
+    edgeCol = mix(edgeCol, uBgColor, 0.60 * uDim);
+    edgeW *= (1.0 - 0.52 * uDim);
   }
 
   float linDepth = max(0.01, -vViewPos.z);
@@ -455,6 +455,8 @@ out vec4 outColor;
 uniform vec3 uColor;
 uniform float uOpacity;
 uniform float uMode; // 0: scan, 1: dashedError, 2: ghostBox
+uniform float uHighlight;
+uniform float uDim;
 in vec3 vViewNormal;
 in vec3 vViewDir;
 in vec2 vUv;
@@ -475,7 +477,14 @@ void main() {
   } else {
     alpha = uOpacity * (0.24 + 0.45 * fresnel);
   }
-  outColor = vec4(uColor, clamp(alpha, 0.0, 0.92));
+  vec3 col = uColor;
+  if (uHighlight > 0.01) {
+    col = mix(col, vec3(1.0), 0.32 * uHighlight);
+    alpha = clamp(alpha * (1.0 + 0.75 * uHighlight) + 0.18 * uHighlight, 0.0, 0.94);
+  } else if (uDim > 0.01) {
+    alpha *= (1.0 - 0.72 * uDim);
+  }
+  outColor = vec4(col, clamp(alpha, 0.0, 0.94));
 }
 `;
 
@@ -496,6 +505,8 @@ export class TokenOverlayMaterial extends THREE.ShaderMaterial {
         uColor: { value: new THREE.Color(color != null ? color : pal.edge) },
         uOpacity: { value: opacity },
         uMode: { value: map[mode] ?? 0 },
+        uHighlight: { value: 0.0 },
+        uDim: { value: 0.0 },
       },
     });
     this.isTokenMaterial = true;
@@ -530,6 +541,22 @@ export class TokenOverlayMaterial extends THREE.ShaderMaterial {
   setSemantic(semantic, modeName = "dark") {
     this.semantic = semantic;
     this.applyPalette(modeName);
+  }
+
+  setFocusState(highlight, dim) {
+    if (this.uniforms?.uHighlight) this.uniforms.uHighlight.value = highlight;
+    if (this.uniforms?.uDim) this.uniforms.uDim.value = dim;
+  }
+
+  clone() {
+    const c = new TokenOverlayMaterial({
+      semantic: this.semantic,
+      opacity: this.opacity,
+      side: this.side,
+    });
+    c.uniforms.uColor.value.copy(this.uniforms.uColor.value);
+    c.uniforms.uMode.value = this.uniforms.uMode.value;
+    return c;
   }
 }
 
