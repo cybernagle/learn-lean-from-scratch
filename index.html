@@ -38,18 +38,35 @@
       border-bottom: 1px solid var(--border-subtle);
       gap: 16px;
     }
-    .brand {
+    .brand-cluster {
       display: flex;
       align-items: center;
       gap: 12px;
+      white-space: nowrap;
+    }
+    .brand-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
       font-family: var(--font-mono);
       font-size: 12px;
       letter-spacing: 0.08em;
-      color: var(--text-muted);
-      white-space: nowrap;
+      color: var(--text-primary);
+      font-weight: 600;
+      cursor: pointer;
+      padding: 3px 4px;
+      border-radius: 4px;
+      transition: opacity 0.14s ease;
     }
-    .brand strong { color: var(--text-primary); font-weight: 600; }
+    .brand-btn:hover { opacity: 0.82; }
+    .brand-btn img { display: block; border-radius: 4px; }
+
     .step-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
       padding: 2px 8px;
       border: 1px solid var(--border-subtle);
       border-radius: 3px;
@@ -73,7 +90,7 @@
     .controls-cluster {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .seg-group {
       display: inline-flex;
@@ -113,7 +130,30 @@
       font-weight: 600;
     }
 
-    /* 2. 中央双栏平铺工作区：左 396px 长文与代码检验栏 | 右 1fr 锁定焦点 3D 视口 */
+    /* 现代站点通用明暗切换 & 中英切换按钮 */
+    .icon-pill-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+      white-space: nowrap;
+    }
+    .icon-pill-btn:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-elevated);
+    }
+    .icon-pill-btn svg { display: block; flex-shrink: 0; }
+
+    /* 2. 中央双栏平铺工作区：左 404px 长文与代码检验栏 | 右 1fr 锁定焦点 3D 视口 */
     .workspace {
       display: grid;
       grid-template-columns: 404px 1fr;
@@ -154,7 +194,6 @@
       opacity: 0.9;
     }
 
-    /* Lean 4 交互式代码块（悬停高亮对应 3D 零件） */
     .pane-section-title {
       font-family: var(--font-mono);
       font-size: 10px;
@@ -200,7 +239,6 @@
     .code-line.tone-lambda.is-active { background: var(--fill-lambda); }
     .code-line.tone-app.is-active    { background: var(--fill-app); }
     .code-line.tone-proof.is-active  { background: var(--fill-proof); }
-    /* 新版示波器异常态代码行：1px dashed 氧化铁锈 + 3px 左实线 + 8% 极微底色 */
     .code-line.tone-error {
       color: var(--text-primary);
       background: var(--accent-error-subtle);
@@ -208,7 +246,6 @@
       border-left: 3px solid var(--accent-error);
     }
 
-    /* 双态实体索引表（文字 ⇄ 3D 双向联动） */
     .entity-list {
       display: flex;
       flex-direction: column;
@@ -228,12 +265,7 @@
     }
     .entity-row:hover { border-color: var(--border-strong); background: var(--bg-elevated); }
     .entity-row.sem-error { border-style: dashed; border-color: var(--accent-error); }
-    .entity-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 2px;
-      margin-top: 5px;
-    }
+    .entity-dot { width: 8px; height: 8px; border-radius: 2px; margin-top: 5px; }
     .sem-const  .entity-dot { background: var(--accent-const); }
     .sem-lambda .entity-dot { background: var(--accent-lambda); }
     .sem-app    .entity-dot { background: var(--accent-app); }
@@ -254,7 +286,7 @@
       white-space: nowrap;
     }
 
-    /* 右侧锁定焦点 3D 视口 */
+    /* 右侧 3D 视口 */
     .viewport {
       position: relative;
       background: var(--bg-canvas);
@@ -300,6 +332,57 @@
     .cad-leader.sem-proof  circle   { fill: var(--accent-proof); }
     .cad-leader.sem-proof  text     { fill: var(--accent-proof); }
 
+    /* 全景模式下的极简可点击工位大头针（细线标牌，非悬浮窗口） */
+    #overview-pins {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+    .ov-pin {
+      position: absolute;
+      left: 0;
+      top: 0;
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-primary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .ov-pin::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      width: 1px;
+      height: 14px;
+      background: var(--border-strong);
+    }
+    .ov-pin:hover,
+    .ov-pin.is-current {
+      border-color: var(--accent-const);
+      background: var(--bg-elevated);
+    }
+    .ov-pin.sem-app.is-current, .ov-pin.sem-app:hover { border-color: var(--accent-app); }
+    .ov-pin.sem-lambda.is-current, .ov-pin.sem-lambda:hover { border-color: var(--accent-lambda); }
+    .ov-pin.sem-proof.is-current, .ov-pin.sem-proof:hover { border-color: var(--accent-proof); }
+    .ov-pin.sem-error.is-current, .ov-pin.sem-error:hover { border-color: var(--accent-error); }
+    .ov-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-const); }
+    .ov-pin.sem-app .ov-dot { background: var(--accent-app); }
+    .ov-pin.sem-lambda .ov-dot { background: var(--accent-lambda); }
+    .ov-pin.sem-proof .ov-dot { background: var(--accent-proof); }
+    .ov-pin.sem-error .ov-dot { background: var(--accent-error); }
+
     /* 几何 ⇄ 代码 FLIP 变换层 */
     #code-morph-layer {
       position: absolute;
@@ -325,12 +408,7 @@
       color: var(--text-muted);
       letter-spacing: 0.04em;
     }
-    .morph-row {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 14px;
-    }
+    .morph-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
     .morph-slot {
       visibility: hidden;
       font-family: var(--font-mono);
@@ -353,7 +431,6 @@
       color: var(--text-primary);
       white-space: nowrap;
       cursor: pointer;
-      transition: background 0.14s ease;
     }
     .morph-pill.sem-const  { border-color: var(--accent-const);  background: linear-gradient(var(--fill-const), var(--fill-const)), var(--bg-surface); }
     .morph-pill.sem-lambda { border-color: var(--accent-lambda); background: linear-gradient(var(--fill-lambda), var(--fill-lambda)), var(--bg-surface); }
@@ -371,7 +448,7 @@
       font-size: 10px;
       letter-spacing: 0.08em;
       color: var(--text-muted);
-      opacity: 0.65;
+      opacity: 0.72;
       pointer-events: none;
       user-select: none;
     }
@@ -385,11 +462,7 @@
       background: var(--bg-surface);
       border-top: 1px solid var(--border-subtle);
     }
-    .transport {
-      display: inline-flex;
-      gap: 6px;
-      flex-shrink: 0;
-    }
+    .transport { display: inline-flex; gap: 6px; flex-shrink: 0; }
     .t-btn {
       appearance: none;
       background: var(--bg-canvas);
@@ -400,6 +473,7 @@
       padding: 6px 11px;
       border-radius: 4px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .t-btn:hover { border-color: var(--border-strong); }
 
@@ -451,50 +525,58 @@
   <div class="shell">
     <!-- 顶部固定仪器状态栏 -->
     <header class="top-rail">
-      <div class="brand">
-        <img src="./favicon.svg" alt="Learn Lean 4" width="20" height="20" style="border-radius:3px;display:block;" />
-        <strong>LEARN LEAN 4 · RFL</strong>
+      <div class="brand-cluster">
+        <button type="button" class="brand-btn" id="brand-overview-btn" title="点击返回全景总览">
+          <img src="./favicon.svg" alt="Learn Lean 4" width="22" height="22" />
+          <span id="brand-title">LEARN LEAN 4 · RFL</span>
+        </button>
         <span class="step-badge" id="step-counter">01 / 09</span>
         <span class="status-tag sem-const" id="status-tag">INTAKE · PARSE</span>
       </div>
+
       <div class="controls-cluster">
         <div class="seg-group" id="view-switch">
-          <span class="seg-label">视角</span>
-          <button class="seg-btn active" data-view="story">3D 叙事</button>
-          <button class="seg-btn" data-view="ortho">正交蓝图</button>
-          <button class="seg-btn" data-view="code">代码变换</button>
+          <span class="seg-label" id="lbl-view">视角</span>
+          <button class="seg-btn" data-view="overview" id="btn-view-overview">全景</button>
+          <button class="seg-btn active" data-view="story" id="btn-view-story">3D 叙事</button>
+          <button class="seg-btn" data-view="ortho" id="btn-view-ortho">正交蓝图</button>
+          <button class="seg-btn" data-view="code" id="btn-view-code">代码变换</button>
         </div>
-        <div class="seg-group" id="skin-switch">
-          <span class="seg-label">表达</span>
-          <button class="seg-btn active" data-skin="dark">暗色线条</button>
-          <button class="seg-btn" data-skin="xray">X-Ray</button>
-          <button class="seg-btn" data-skin="paper">暖纸白</button>
-        </div>
+
+        <button type="button" class="icon-pill-btn" id="btn-theme" aria-label="Toggle Light/Dark Theme">
+          <svg id="icon-theme" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+          </svg>
+          <span id="lbl-theme">浅色</span>
+        </button>
+
+        <button type="button" class="icon-pill-btn" id="btn-lang" aria-label="Switch Language">EN</button>
       </div>
     </header>
 
-    <!-- 中央平铺双栏：左长文/代码检验栏 | 右锁定焦点 3D 视口 -->
+    <!-- 中央平铺双栏 -->
     <main class="workspace">
       <aside class="editorial-pane">
         <div>
-          <div class="ch-eyebrow" id="ch-subtitle">Surface Syntax → Elaborator Intake</div>
+          <div class="ch-eyebrow" id="ch-subtitle"></div>
           <h1 class="ch-title" id="ch-title"></h1>
         </div>
 
         <div class="ch-body" id="ch-narrative"></div>
 
-        <div>
+        <div id="section-code">
           <div class="pane-section-title">
-            <span>KERNEL EXPRESSION / LEAN 4</span>
-            <span>HOVER TO FOCUS 3D</span>
+            <span id="lbl-code-sec">KERNEL EXPRESSION / LEAN 4</span>
+            <span id="lbl-hover-hint">悬停定位 3D</span>
           </div>
           <div class="code-block" id="ch-code"></div>
         </div>
 
-        <div>
+        <div id="section-entities">
           <div class="pane-section-title">
-            <span>DUAL-FORM ENTITIES</span>
-            <span>3D ⇄ CODE</span>
+            <span id="lbl-ent-sec">DUAL-FORM ENTITIES</span>
+            <span id="lbl-ent-hint">3D ⇄ CODE</span>
           </div>
           <div class="entity-list" id="ch-entities"></div>
         </div>
@@ -503,8 +585,9 @@
       <section class="viewport" id="viewport">
         <canvas id="gl-canvas"></canvas>
         <svg id="cad-leaders"></svg>
+        <div id="overview-pins"></div>
         <div id="code-morph-layer"></div>
-        <div class="vp-hint" id="vp-hint">LOCKED FOCUS · ±7° MICRO-TILT · ← / → STEP</div>
+        <div class="vp-hint" id="vp-hint"></div>
       </section>
     </main>
 
@@ -521,7 +604,7 @@
   </div>
 
   <script type="module">
-    import { CHAPTERS } from "./model/rfl-model.mjs";
+    import { CHAPTERS, UI_STRINGS } from "./model/rfl-model.mjs";
     import { createInstrumentController } from "./engine/stage-controller.mjs";
 
     const stepCounter = document.getElementById("step-counter");
@@ -531,37 +614,100 @@
     const chNarrative = document.getElementById("ch-narrative");
     const chCode = document.getElementById("ch-code");
     const chEntities = document.getElementById("ch-entities");
+    const sectionCode = document.getElementById("section-code");
     const stepRuler = document.getElementById("step-ruler");
     const btnPlay = document.getElementById("btn-play");
+    const btnPrev = document.getElementById("btn-prev");
+    const btnNext = document.getElementById("btn-next");
+    const btnReplay = document.getElementById("btn-replay");
+    const btnTheme = document.getElementById("btn-theme");
+    const lblTheme = document.getElementById("lbl-theme");
+    const iconTheme = document.getElementById("icon-theme");
+    const btnLang = document.getElementById("btn-lang");
     const vpHint = document.getElementById("vp-hint");
 
-    // 构建底部 9 步示波器刻度条
+    // 初始语言支持 ?lang=en|zh 与 localStorage 记忆
+    const qsLang = new URLSearchParams(location.search).get("lang");
+    let currentLang = qsLang === "en" || qsLang === "zh" ? qsLang : localStorage.getItem("rfl-lang") || "zh";
+    let currentTheme = localStorage.getItem("rfl-theme") === "light" ? "light" : "dark";
+    let activeIdx = 0;
+
+    function t(val) {
+      if (val && typeof val === "object") return val[currentLang] ?? val.zh ?? val.en ?? "";
+      return val ?? "";
+    }
+
     const tickEls = CHAPTERS.map((ch, idx) => {
       const btn = document.createElement("button");
       btn.className = "step-tick";
-      btn.innerHTML = `<span class="num">${ch.index}</span><span class="lbl">${ch.shortTitle}</span><span class="prog-bar"></span>`;
-      btn.addEventListener("click", () => ctrl.setChapter(idx));
+      btn.innerHTML = `<span class="num">${ch.index}</span><span class="lbl"></span><span class="prog-bar"></span>`;
+      btn.addEventListener("click", () => {
+        ctrl.setChapter(idx);
+        if (ctrl.getState().viewMode === "overview") {
+          ctrl.setViewMode("story");
+          syncUI();
+        }
+      });
       stepRuler.appendChild(btn);
       return btn;
     });
 
-    let activeIdx = 0;
+    function renderLeftPanel() {
+      const S = UI_STRINGS[currentLang];
+      const st = ctrl.getState();
+      const ch = CHAPTERS[activeIdx];
 
-    function renderChapterPanel(ch, idx) {
-      activeIdx = idx;
+      if (st.viewMode === "overview") {
+        stepCounter.textContent = `ALL · 0${CHAPTERS.length}`;
+        statusTag.textContent = "CAMPUS · OVERVIEW";
+        statusTag.className = "status-tag sem-const";
+        chSubtitle.textContent = S.overviewBanner.eyebrow;
+        chTitle.textContent = S.overviewBanner.title;
+        chNarrative.innerHTML = S.overviewBanner.body.map((p) => `<p>${p}</p>`).join("");
+        sectionCode.style.display = "none";
+
+        document.getElementById("lbl-ent-sec").textContent = currentLang === "zh" ? "全部 9 步工位导航" : "ALL 9 CAMPUS STATIONS";
+        document.getElementById("lbl-ent-hint").textContent = currentLang === "zh" ? "点击直飞焦点" : "CLICK TO FOCUS";
+        chEntities.innerHTML = "";
+        CHAPTERS.forEach((item, idx) => {
+          const row = document.createElement("div");
+          row.className = `entity-row sem-${item.status}`;
+          row.innerHTML = `
+            <span class="entity-dot"></span>
+            <div>
+              <div class="entity-name">${item.index} · ${t(item.shortTitle)}</div>
+              <div class="entity-note">${t(item.title)}</div>
+            </div>
+            <span class="entity-code">${item.id}</span>
+          `;
+          row.addEventListener("click", () => {
+            ctrl.setChapter(idx);
+            ctrl.setViewMode("story");
+            syncUI();
+          });
+          chEntities.appendChild(row);
+        });
+        return;
+      }
+
+      sectionCode.style.display = "";
+      document.getElementById("lbl-code-sec").textContent = S.codeSection;
+      document.getElementById("lbl-hover-hint").textContent = S.hoverHint;
+      document.getElementById("lbl-ent-sec").textContent = S.entitySection;
+      document.getElementById("lbl-ent-hint").textContent = S.entityHint;
+
       stepCounter.textContent = `${ch.index} / 0${CHAPTERS.length}`;
-      statusTag.textContent = ch.statusLabel;
+      statusTag.textContent = t(ch.statusLabel);
       statusTag.className = `status-tag sem-${ch.status}`;
-      chSubtitle.textContent = `${ch.id} · ${ch.subtitle}`;
-      chTitle.textContent = ch.title;
-
-      chNarrative.innerHTML = ch.narrative.map((p) => `<p>${p}</p>`).join("");
+      chSubtitle.textContent = `${ch.id} · ${t(ch.subtitle)}`;
+      chTitle.textContent = t(ch.title);
+      chNarrative.innerHTML = ch.narrative[currentLang].map((p) => `<p>${p}</p>`).join("");
 
       chCode.innerHTML = "";
       ch.code.forEach((line) => {
         const div = document.createElement("div");
         div.className = `code-line tone-${line.tone || "normal"}${line.active ? " is-active" : ""}${line.entityId ? " interactive" : ""}`;
-        div.innerHTML = `<span class="ln">${line.ln}</span><span class="txt">${line.text}</span>`;
+        div.innerHTML = `<span class="ln">${line.ln}</span><span class="txt">${t(line.text)}</span>`;
         if (line.entityId) {
           div.addEventListener("mouseenter", () => ctrl.setHoveredEntity(line.entityId));
           div.addEventListener("mouseleave", () => ctrl.setHoveredEntity(null));
@@ -576,8 +722,8 @@
         row.innerHTML = `
           <span class="entity-dot"></span>
           <div>
-            <div class="entity-name">${ent.label}</div>
-            <div class="entity-note">${ent.note}</div>
+            <div class="entity-name">${t(ent.label)}</div>
+            <div class="entity-note">${t(ent.note)}</div>
           </div>
           <span class="entity-code">${ent.codeText}</span>
         `;
@@ -585,77 +731,143 @@
         row.addEventListener("mouseleave", () => ctrl.setHoveredEntity(null));
         chEntities.appendChild(row);
       });
-
-      tickEls.forEach((el, i) => {
-        el.classList.toggle("active", i === idx);
-        el.querySelector(".prog-bar").style.width = i < idx ? "100%" : "0%";
-      });
     }
 
-    const ctrl = createInstrumentController({
+    function syncUI() {
+      if (!ctrl) return;
+      const S = UI_STRINGS[currentLang];
+      const st = ctrl.getState();
+
+      document.documentElement.lang = currentLang === "en" ? "en" : "zh-CN";
+      document.title = S.docTitle;
+      document.getElementById("brand-title").textContent = S.brandTitle;
+      document.getElementById("brand-overview-btn").title = S.brandTooltip;
+      document.getElementById("lbl-view").textContent = S.viewLabel;
+      document.getElementById("btn-view-overview").textContent = S.views.overview;
+      document.getElementById("btn-view-story").textContent = S.views.story;
+      document.getElementById("btn-view-ortho").textContent = S.views.ortho;
+      document.getElementById("btn-view-code").textContent = S.views.code;
+
+      btnPrev.textContent = S.prev;
+      btnNext.textContent = S.next;
+      btnReplay.textContent = S.replay;
+      btnPlay.textContent = st.playing ? S.pause : S.play;
+      btnLang.textContent = S.langToggle;
+
+      // 明暗按钮显示「将要切换到的目标主题」或当前状态图标（主流 Web 规范）
+      const isDark = st.themeMode === "dark";
+      lblTheme.textContent = isDark ? S.themeLight : S.themeDark;
+      iconTheme.innerHTML = isDark
+        ? '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>'
+        : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+
+      document.querySelectorAll("#view-switch .seg-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.view === st.viewMode);
+      });
+
+      tickEls.forEach((el, i) => {
+        el.querySelector(".lbl").textContent = t(CHAPTERS[i].shortTitle);
+        el.classList.toggle("active", i === activeIdx && st.viewMode !== "overview");
+      });
+
+      vpHint.textContent = S.hints[st.viewMode] || S.hints.story;
+      renderLeftPanel();
+    }
+
+    let ctrl = null;
+    ctrl = createInstrumentController({
       canvas: document.getElementById("gl-canvas"),
       viewportEl: document.getElementById("viewport"),
       leaderSvgEl: document.getElementById("cad-leaders"),
+      overviewPinsEl: document.getElementById("overview-pins"),
       morphLayerEl: document.getElementById("code-morph-layer"),
-      onChapterChange: renderChapterPanel,
+      onChapterChange: (_ch, idx) => {
+        activeIdx = idx;
+        tickEls.forEach((el, i) => {
+          el.querySelector(".prog-bar").style.width = i < idx ? "100%" : "0%";
+        });
+        syncUI();
+      },
+      onViewModeChange: () => syncUI(),
       onProgressChange: (u) => {
         const bar = tickEls[activeIdx]?.querySelector(".prog-bar");
         if (bar) bar.style.width = `${(u * 100).toFixed(1)}%`;
       },
     });
 
-    // 视角与表达模式切换
-    function syncSwitchUI() {
-      const st = ctrl.getState();
-      document.querySelectorAll("#view-switch .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === st.viewMode));
-      document.querySelectorAll("#skin-switch .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.skin === st.skinMode));
-      vpHint.textContent =
-        st.viewMode === "code"
-          ? "GEOMETRY → CODE TRANSFORM · HOVER TOKEN TO INSPECT"
-          : st.viewMode === "ortho"
-            ? "ORTHOGRAPHIC BLUEPRINT · LOCKED FOCUS"
-            : "LOCKED FOCUS · ±7° MICRO-TILT · ← / → STEP";
-    }
+    // 应用初始主题与语言
+    ctrl.setLang(currentLang);
+    ctrl.setThemeMode(currentTheme);
+    syncUI();
+
+    document.getElementById("brand-overview-btn").addEventListener("click", () => {
+      const next = ctrl.getState().viewMode === "overview" ? "story" : "overview";
+      ctrl.setViewMode(next);
+      syncUI();
+    });
 
     document.querySelectorAll("#view-switch .seg-btn").forEach((b) => {
       b.addEventListener("click", () => {
         ctrl.setViewMode(b.dataset.view);
-        syncSwitchUI();
-      });
-    });
-    document.querySelectorAll("#skin-switch .seg-btn").forEach((b) => {
-      b.addEventListener("click", () => {
-        ctrl.setSkinMode(b.dataset.skin);
-        syncSwitchUI();
+        syncUI();
       });
     });
 
-    document.getElementById("btn-prev").addEventListener("click", () => ctrl.setChapter(activeIdx - 1));
-    document.getElementById("btn-next").addEventListener("click", () => ctrl.setChapter(activeIdx + 1));
-    document.getElementById("btn-replay").addEventListener("click", () => {
+    btnTheme.addEventListener("click", () => {
+      currentTheme = ctrl.getState().themeMode === "dark" ? "light" : "dark";
+      localStorage.setItem("rfl-theme", currentTheme);
+      ctrl.setThemeMode(currentTheme);
+      syncUI();
+    });
+
+    btnLang.addEventListener("click", () => {
+      currentLang = currentLang === "zh" ? "en" : "zh";
+      localStorage.setItem("rfl-lang", currentLang);
+      ctrl.setLang(currentLang);
+      syncUI();
+    });
+
+    btnPrev.addEventListener("click", () => {
+      if (ctrl.getState().viewMode === "overview") ctrl.setViewMode("story");
+      ctrl.setChapter(activeIdx - 1);
+    });
+    btnNext.addEventListener("click", () => {
+      if (ctrl.getState().viewMode === "overview") ctrl.setViewMode("story");
+      ctrl.setChapter(activeIdx + 1);
+    });
+    btnReplay.addEventListener("click", () => {
       ctrl.setProgress(0);
       ctrl.setPlaying(true);
-      btnPlay.textContent = "暂停";
+      syncUI();
     });
     btnPlay.addEventListener("click", () => {
-      const next = !ctrl.getState().playing;
-      ctrl.setPlaying(next);
-      btnPlay.textContent = next ? "暂停" : "播放";
+      ctrl.setPlaying(!ctrl.getState().playing);
+      syncUI();
     });
 
     window.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowRight") ctrl.setChapter(activeIdx + 1);
-      else if (e.key === "ArrowLeft") ctrl.setChapter(activeIdx - 1);
-      else if (e.key === "1") { ctrl.setViewMode("story"); syncSwitchUI(); }
-      else if (e.key === "2") { ctrl.setViewMode("ortho"); syncSwitchUI(); }
-      else if (e.key === "3") { ctrl.setViewMode("code"); syncSwitchUI(); }
+      if (e.key === "ArrowRight") {
+        if (ctrl.getState().viewMode === "overview") ctrl.setViewMode("story");
+        ctrl.setChapter(activeIdx + 1);
+      } else if (e.key === "ArrowLeft") {
+        if (ctrl.getState().viewMode === "overview") ctrl.setViewMode("story");
+        ctrl.setChapter(activeIdx - 1);
+      } else if (e.key === "0") {
+        ctrl.setViewMode("overview");
+      } else if (e.key === "1") {
+        ctrl.setViewMode("story");
+      } else if (e.key === "2") {
+        ctrl.setViewMode("ortho");
+      } else if (e.key === "3") {
+        ctrl.setViewMode("code");
+      }
     });
 
-    // 暴露确定性测试与截图钩子
     window.__rflInstrument = {
-      setChapter: (i) => { ctrl.setChapter(i, { snap: true }); syncSwitchUI(); },
-      setViewMode: (m) => { ctrl.setViewMode(m, { instant: true }); syncSwitchUI(); },
-      setSkinMode: (s) => { ctrl.setSkinMode(s); syncSwitchUI(); },
+      setChapter: (i) => { ctrl.setChapter(i, { snap: true }); syncUI(); },
+      setViewMode: (m) => { ctrl.setViewMode(m, { instant: true }); syncUI(); },
+      setThemeMode: (tMode) => { currentTheme = tMode; ctrl.setThemeMode(tMode); syncUI(); },
+      setLang: (l) => { currentLang = l; ctrl.setLang(l); syncUI(); },
       setProgress: (u) => { ctrl.setPlaying(false); ctrl.setProgress(u); ctrl.renderInstant(); },
       setHoveredEntity: (id) => { ctrl.setHoveredEntity(id); ctrl.renderInstant(); },
       renderInstant: () => ctrl.renderInstant(),

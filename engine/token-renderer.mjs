@@ -87,7 +87,7 @@ export const PALETTES = {
     xray: 1.0,
     isLight: 0.0,
   },
-  paper: {
+  light: {
     bgCanvas: 0xf4f3ef,
     floor: 0xf1efe9,
     minorGrid: 0xdad7cd,
@@ -108,6 +108,7 @@ export const PALETTES = {
     isLight: 1.0,
   },
 };
+PALETTES.paper = PALETTES.light;
 
 export const tokenGlobals = {
   uBgColor: { value: new THREE.Color(PALETTES.dark.bgCanvas) },
@@ -365,7 +366,7 @@ void main() {
   vec3 VN = normalize(vViewNormal);
   vec2 p = vWorldPos.xz;
   float dist = length(p - uGridCenter);
-  float fade = 1.0 - smoothstep(8.0, 22.0, dist);
+  float fade = 1.0 - smoothstep(22.0, 56.0, dist);
 
   float minor = gridLine(p * 1.0, 1.05);
   float major = gridLine(p * 0.25, 1.25);

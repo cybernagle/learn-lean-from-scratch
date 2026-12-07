@@ -1,6 +1,6 @@
 import * as THREE from "../vendor/three.module.js";
 import { RoundedBoxGeometry } from "../vendor/RoundedBoxGeometry.js";
-import { CHAPTERS } from "../model/rfl-model.mjs";
+import { CHAPTERS, STATION_OFFSETS, OVERVIEW_PINS, OVERVIEW_CAMERA } from "../model/rfl-model.mjs";
 import {
   UI_TOKENS,
   UI_TOKEN_CSS,
@@ -17,7 +17,6 @@ import {
   createGearedConveyor,
   createLitBlock,
   createConstCylinder,
-  createFvarCrate,
   createAppBracket,
   createSocketBay,
   createSymbolTile,
@@ -40,7 +39,84 @@ function springOut(u) {
 }
 
 /* =====================================================================
-   构建 S1–S9 全精度机械 3D 舞台（完整复用 v3 精密模型 × v4 多模式 UI Token 线条）
+   全景空间蓝图连接线：用纯线条将 S1–S9 串联为一座连续的 Lean 4 内核工厂
+   ===================================================================== */
+function makeFlowLine(pts, semantic, opacity = 0.72) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  const mat = new THREE.LineBasicMaterial({ color: UI_TOKENS.borderCrisp, transparent: true, opacity, depthWrite: false });
+  const seg = new THREE.LineSegments(geo, mat);
+  seg.userData.semantic = semantic;
+  seg.layers.set(1);
+  return seg;
+}
+
+function addDashedSegment(arr, a, b, dash = 0.65, gap = 0.42) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const dz = b[2] - a[2];
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-4) return;
+  const step = dash + gap;
+  for (let d = 0; d < len; d += step) {
+    const t0 = d / len;
+    const t1 = Math.min(1, (d + dash) / len);
+    arr.push(
+      a[0] + dx * t0, a[1] + dy * t0, a[2] + dz * t0,
+      a[0] + dx * t1, a[1] + dy * t1, a[2] + dz * t1,
+    );
+  }
+}
+
+function buildCampusFlowLines() {
+  const g = new THREE.Group();
+  const y = 0.04;
+
+  // 1) S1 高台 (-22, 7.6, 0) → S2 压模机漏斗 (-22, 6.24, 0) 垂直虚轴 + 4 根极简高台角标线
+  const constPts = [];
+  addDashedSegment(constPts, [-22, 7.6, 0], [-22, 5.2, 0], 0.25, 0.20);
+  // S2 → S3 前端转译主干线
+  constPts.push(-16.5, y, 0, -13.2, y, 0);
+  constPts.push(-13.7, y, -0.35, -13.2, y, 0, -13.7, y, 0.35, -13.2, y, 0);
+
+  // 2) S3 应用树 (-7, 0, 0) → S4/S6 Eq.refl 金库 (-7, 0, 16) 语法入核通道
+  const appPts = [];
+  addDashedSegment(appPts, [-7, y, 3.2], [-7, y, 11.4], 0.75, 0.45);
+  appPts.push(-7.4, y, 10.8, -7, y, 11.4, -6.6, y, 10.8, -7, y, 11.4);
+
+  // 3) S4/S6 金库 (-7, 0, 16) ⇄ S5 whnf 压折机 (-22, 0, 16) 规约往返闭环
+  const lamPts = [];
+  addDashedSegment(lamPts, [-12.2, y, 15.1], [-17.4, y, 15.1], 0.65, 0.40);
+  lamPts.push(-16.8, y, 14.75, -17.4, y, 15.1, -16.8, y, 15.45, -17.4, y, 15.1);
+  addDashedSegment(lamPts, [-17.4, y, 16.9], [-12.2, y, 16.9], 0.65, 0.40);
+  lamPts.push(-12.8, y, 16.55, -12.2, y, 16.9, -12.8, y, 17.25, -12.2, y, 16.9);
+
+  // 4) 核心区 → 边界对比区 (x = +3 纵向虚线分隔线 + S7 → S8/S9 连线)
+  const proofPts = [];
+  addDashedSegment(proofPts, [2.5, y, -7.5], [2.5, y, 24.5], 0.9, 0.65);
+  addDashedSegment(proofPts, [13, y, 4.6], [13, y, 10.6], 0.65, 0.45);
+  proofPts.push(12.6, y, 10.0, 13, y, 10.6, 13.4, y, 10.0, 13, y, 10.6);
+
+  // 5) 园区外围建筑坐标框（给全景视图强空间边界锚定感）
+  const framePts = [
+    -30, y, -7.5, 25, y, -7.5,
+    25, y, -7.5, 25, y, 24.5,
+    25, y, 24.5, -30, y, 24.5,
+    -30, y, 24.5, -30, y, -7.5,
+  ];
+
+  g.add(
+    makeFlowLine(framePts, "structure", 0.55),
+    makeFlowLine(constPts, "const", 0.85),
+    makeFlowLine(appPts, "app", 0.85),
+    makeFlowLine(lamPts, "lambda", 0.85),
+    makeFlowLine(proofPts, "proof", 0.68),
+  );
+  return g;
+}
+
+/* =====================================================================
+   构建 S1–S9 统一空间工位（高精度 v3 模型 × 连续全景坐标 × 双语实体绑定）
    ===================================================================== */
 function buildStages(M) {
   const stages = {};
@@ -53,7 +129,6 @@ function buildStages(M) {
     obj.traverse((c) => {
       c.userData.entityId = entityId;
       c.userData.role = role;
-      // 按实体克隆共享的 TokenSurfaceMaterial，确保左侧悬停高亮精准锁定单个零件而不波及全局
       if (c.isMesh && c.material) {
         const cloneIfShared = (mat) => {
           if (!mat?.isTokenSurfaceMaterial) return mat;
@@ -72,18 +147,41 @@ function buildStages(M) {
     return obj;
   }
 
-  // ----- S1: 顶层符号台 + 12 螺栓圆形法兰漏斗入口 + 压模引擎上段 -----
+  // ----- S1: 顶层符号台（真实立于 S2 压模机正上方 y=7.6） -----
   {
     const g = new THREE.Group();
+    g.position.set(...STATION_OFFSETS.S1);
 
-    // 圆形法兰入口护圈 + 内衬 + 4 根竖向镀铬导杆
+    // 顶层圆形真开孔平台板 + 4 根纤细落地承重立柱（连接至 y=0，让全景视角里上下两层真连接、不悬空！）
+    const slabShape = new THREE.Shape();
+    slabShape.moveTo(-5.8, -3.4);
+    slabShape.lineTo(5.8, -3.4);
+    slabShape.lineTo(5.8, 3.0);
+    slabShape.lineTo(-5.8, 3.0);
+    slabShape.closePath();
+    const hole = new THREE.Path();
+    hole.absarc(0, 0, 1.75, 0, Math.PI * 2, true);
+    slabShape.holes.push(hole);
+    const slabGeo = new THREE.ExtrudeGeometry(slabShape, { depth: 0.28, bevelEnabled: false, curveSegments: 48 });
+    slabGeo.rotateX(Math.PI / 2);
+    const slab = new THREE.Mesh(slabGeo, M.castIron);
+    g.add(slab);
+
+    for (const sx of [-5.2, 5.2]) {
+      for (const sz of [-2.9, 2.5]) {
+        const stilt = new THREE.Mesh(new THREE.BoxGeometry(0.22, 7.5, 0.22), M.gunmetal);
+        stilt.position.set(sx, -3.85, sz);
+        g.add(stilt);
+      }
+    }
+
     const funnelGroup = new THREE.Group();
     const collarFlange = createFlange(
       { shape: "round", outerR: 2.18, innerR: 1.74, t: 0.14, boltCount: 12, boltDir: 1, mat: M.titanium, bevel: 0.018 },
       M,
     );
-    const holeLiner = new THREE.Mesh(new THREE.CylinderGeometry(1.74, 1.74, 1.1, 48, 1, true), M.castIron);
-    holeLiner.position.y = -0.52;
+    const holeLiner = new THREE.Mesh(new THREE.CylinderGeometry(1.74, 1.74, 0.42, 48, 1, true), M.castIron);
+    holeLiner.position.y = -0.2;
     const rimRing = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.085, 16, 48), M.titanium);
     rimRing.rotation.x = Math.PI / 2;
     rimRing.position.y = 0.14;
@@ -91,7 +189,6 @@ function buildStages(M) {
     reg("s1_funnel", funnelGroup, "machine");
     g.add(funnelGroup);
 
-    // 磨砂玻璃代码板 + 压条 + 落地支脚
     const glassPlate = new THREE.Mesh(
       new RoundedBoxGeometry(9.6, 2.15, 0.14, 3, 0.03),
       new TokenOverlayMaterial({ semantic: "structure", opacity: 0.34, mode: "glass" }),
@@ -111,21 +208,11 @@ function buildStages(M) {
     });
     g.add(glassPlate, topTrim, botTrim);
 
-    // 4 枚精装倒角符号键块
     const t1 = reg("s1_t1", createSymbolTile("1", M, UI_TOKEN_CSS.accentConst));
     const tp = reg("s1_tp", createSymbolTile("+", M, UI_TOKEN_CSS.accentApp));
     const t2 = reg("s1_t2", createSymbolTile("1", M, UI_TOKEN_CSS.accentConst));
     const tR = createSymbolTile("2", M, UI_TOKEN_CSS.accentConst);
     g.add(t1, tp, t2, tR);
-
-    // 靶心十字准线
-    const axisPts = [-3.2, 0.02, 0, -2.35, 0.02, 0, 2.35, 0.02, 0, 3.2, 0.02, 0, 0, 0.02, -3.2, 0, 0.02, -2.35, 0, 0.02, 2.35, 0, 0.02, 3.2];
-    const axisGeo = new THREE.BufferGeometry();
-    axisGeo.setAttribute("position", new THREE.Float32BufferAttribute(axisPts, 3));
-    const axisLines = new THREE.LineSegments(axisGeo, new THREE.LineBasicMaterial({ color: UI_TOKENS.accentConst, transparent: true, opacity: 0.72 }));
-    axisLines.userData.semantic = "const";
-    axisLines.layers.set(1);
-    g.add(axisLines);
 
     g.userData.update = (u) => {
       const tiles = [
@@ -149,22 +236,24 @@ function buildStages(M) {
     stages.S1 = g;
   }
 
-  // ----- S2: 完整四柱双缸液压压模机 + 齿轮传送带 + 百万层氧化铁锈虚影链 → Expr.lit 1000000 -----
+  // ----- S2: 四柱双缸液压压模机 + 齿轮传送带 + 百万层氧化铁锈虚影链 -----
   {
     const g = new THREE.Group();
+    g.position.set(...STATION_OFFSETS.S2);
+
     const press = reg("s2_press", createPressEngine(M), "machine");
-    press.position.set(-2.2, 0, 0);
+    press.position.set(0, 0, 0);
     g.add(press);
 
-    const belt = createGearedConveyor({ length: 12.0, width: 2.5, gearSpacing: 1.55 }, M);
-    belt.position.set(0.15, 0, 0);
+    const belt = createGearedConveyor({ length: 7.4, width: 2.5, gearSpacing: 1.55 }, M);
+    belt.position.set(2.35, 0, 0);
     g.add(belt);
 
     const ghostGroup = reg("s2_ghost", new THREE.Group(), "flow");
     const ghostMat = new TokenOverlayMaterial({ semantic: "error", opacity: 0.78, mode: "dashedError" });
-    const ringGeo = new THREE.TorusGeometry(0.62, 0.12, 14, 28);
+    const ringGeo = new THREE.TorusGeometry(0.58, 0.11, 14, 28);
     const rings = [];
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 18; i++) {
       const r = new THREE.Mesh(ringGeo, ghostMat);
       r.layers.set(1);
       r.rotation.y = i % 2 === 0 ? 0.15 : Math.PI / 2 + 0.15;
@@ -173,8 +262,8 @@ function buildStages(M) {
     }
     g.add(ghostGroup);
 
-    const litMil = reg("s2_lit", createLitBlock("1000000", M, 1.04), "core");
-    litMil.position.set(3.4, 0.96, 0);
+    const litMil = reg("s2_lit", createLitBlock("1000000", M, 1.0), "core");
+    litMil.position.set(5.4, 0.96, 0);
     g.add(litMil);
 
     g.userData.update = (u) => {
@@ -186,26 +275,28 @@ function buildStages(M) {
 
       ghostMat.opacity = clamp((1 - crush * 0.92) * 0.80 * prog(u, 0.0, 0.10), 0.16, 0.82);
       rings.forEach((r, i) => {
-        const iu = clamp(grow * 1.32 - i * 0.030, 0, 1);
+        const iu = clamp(grow * 1.32 - i * 0.045, 0, 1);
         r.visible = iu > 0.02 && crush < 0.96;
         const spread = iu * (1 - crush);
-        r.position.set(mix(3.4, 3.4 + i * 0.72, spread), 1.35 + Math.sin(i * 0.35) * 0.08, mix(0, -i * 0.52, spread));
+        r.position.set(mix(5.4, 5.4 + i * 0.52, spread), 1.35 + Math.sin(i * 0.35) * 0.08, mix(0, -i * 0.44, spread));
         r.scale.setScalar(Math.max(0.08, iu * (1 - crush * 0.65)));
       });
 
       const pop = springOut(prog(u, 0.64, 0.86));
       litMil.visible = u >= 0.62;
-      litMil.position.set(3.4, 0.96 + (1 - pop) * 0.95, 0);
+      litMil.position.set(5.4, 0.96 + (1 - pop) * 0.95, 0);
       litMil.scale.setScalar(0.82 + 0.18 * pop);
     };
     stages.S2 = g;
   }
 
-  // ----- S3: 精密双层柯里化 app 支架 + const Nat.add + 实体插槽 + 微型递归子树 -----
+  // ----- S3: 精密柯里化应用树 + 齿轮带 + 微型递归子树 -----
   {
     const g = new THREE.Group();
-    const belt = createGearedConveyor({ length: 12.6, width: 2.5, gearSpacing: 1.55 }, M);
-    belt.position.set(-6.3, 0, 0);
+    g.position.set(...STATION_OFFSETS.S3);
+
+    const belt = createGearedConveyor({ length: 11.4, width: 2.5, gearSpacing: 1.55 }, M);
+    belt.position.set(-5.7, 0, 0);
     g.add(belt);
 
     const treeWrap = new THREE.Group();
@@ -250,9 +341,11 @@ function buildStages(M) {
     stages.S3 = g;
   }
 
-  // ----- S4: 五节点应用树 1+1 vs. 孤立 lit 2 → Eq.refl 精密双钥匙金库卡死 -----
+  // ----- S4: 外形冲突卡锁（与 S6 共享金库工位坐标 (-7, 0, 16)） -----
   {
     const g = new THREE.Group();
+    g.position.set(...STATION_OFFSETS.S4);
+
     const lock = reg("s4_lock", createEqReflVaultLock(M), "machine");
     lock.position.set(0.6, 0, -1.8);
     g.add(lock);
@@ -285,9 +378,11 @@ function buildStages(M) {
     stages.S4 = g;
   }
 
-  // ----- S5: 精密 whnf 龙门扫描 + reduce_nat 快速滑道折叠熔合 -----
+  // ----- S5: whnf 龙门扫描 + reduce_nat 折叠 -----
   {
     const g = new THREE.Group();
+    g.position.set(...STATION_OFFSETS.S5);
+
     const whnf = reg("s5_gantry", createWhnfPress(M), "machine");
     g.add(whnf);
     reg("s5_rail", whnf.userData.fastRail, "flow");
@@ -366,12 +461,13 @@ function buildStages(M) {
     stages.S5 = g;
   }
 
-  // ----- S6: 精密 Eq.refl 双钥匙锁芯（C 形螺栓轴承座 + 双锁销落位 + 香槟金 90° 旋开） -----
+  // ----- S6: Eq.refl 金库证毕 -----
   {
     const g = new THREE.Group();
+    g.position.set(...STATION_OFFSETS.S6);
+
     const lock = createEqReflVaultLock(M);
     g.add(lock);
-    // 保留 lock.userData.coreMat & lampMat 引用（直接用其原生独立材质，避免被克隆断开引用）
     anchors["s6_core"] = lock.userData.coreDrum;
     anchors["s6_pins"] = lock.userData.pin1;
     lock.userData.coreDrum.traverse((c) => (c.userData.entityId = "s6_core"));
@@ -401,9 +497,11 @@ function buildStages(M) {
     stages.S6 = g;
   }
 
-  // ----- S7: 完整 8-BIT CPU 晶圆工位（散热鳍片 + 16 根弯脚引脚 + 8 铜总线 + 密封盒 x 弹开） -----
+  // ----- S7: CPU 8-BIT ALU -----
   {
     const g = new THREE.Group();
+    g.position.set(...STATION_OFFSETS.S7);
+
     const cpu = createCpuWafer(M);
     cpu.position.set(-0.6, 0, 0);
     anchors["s7_alu"] = cpu;
@@ -435,9 +533,11 @@ function buildStages(M) {
     stages.S7 = g;
   }
 
-  // ----- S8: 完整精密金属滑轨分拣工位（0 + x 卡死道岔） -----
+  // ----- S8: Nat.add 精密分拣道岔（0 + x 卡死） -----
   {
     const g = new THREE.Group();
+    g.position.set(...STATION_OFFSETS.S8);
+
     const sorter = createPrecisionSorter(M);
     if (sorter.children[0]) sorter.children[0].visible = false;
     sorter.userData.sled1.visible = false;
@@ -475,9 +575,11 @@ function buildStages(M) {
     stages.S8 = g;
   }
 
-  // ----- S9: 数学归纳法双平行幽灵线框分支 -----
+  // ----- S9: 数学归纳法双分支（与 S8 共享道岔坐标） -----
   {
     const g = new THREE.Group();
+    g.position.set(...STATION_OFFSETS.S9);
+
     const sorter = createPrecisionSorter(M);
     if (sorter.children[0]) sorter.children[0].visible = false;
     sorter.userData.sled1.visible = false;
@@ -495,7 +597,7 @@ function buildStages(M) {
       scanConeMat.opacity = 0.32;
       sigLampMat.setSemantic("error", skinMode);
       const gU = eio(prog(u, 0.08, 0.88));
-      const gx = mix(3.2, 12.6, gU);
+      const gx = mix(3.2, 11.4, gU);
       ghost0.visible = u >= 0.06;
       ghost1.visible = u >= 0.06;
       ghost0.position.set(gx, 0.95, -gx * 0.34);
@@ -510,39 +612,44 @@ function buildStages(M) {
 }
 
 /* =====================================================================
-   核心交互控制器：受控焦点镜头 + 3D/正交/代码变换 + 1px CAD 引线 + 双向高亮
+   核心控制器：统一全景园区 + 受控焦点飞行 + 正交蓝图 + 代码变换 + 双语标注
    ===================================================================== */
 export function createInstrumentController({
   canvas,
   viewportEl,
   leaderSvgEl,
+  overviewPinsEl,
   morphLayerEl,
   onChapterChange,
   onProgressChange,
+  onViewModeChange,
 }) {
   const lineRenderer = new MultiModeLineRenderer(canvas);
   const scene = new THREE.Scene();
 
   const deckMat = createTokenDeckMaterial();
-  const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), deckMat);
+  const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), deckMat);
   floorMesh.rotation.x = -Math.PI / 2;
-  floorMesh.position.y = -0.01;
+  floorMesh.position.set(-3, -0.01, 7);
   scene.add(floorMesh);
+
+  const campusFlow = buildCampusFlowLines();
+  scene.add(campusFlow);
 
   const M = makeRichTokenMaterials();
   const { stages, anchors } = buildStages(M);
   Object.values(stages).forEach((s) => {
     convertGroupToToken(s);
-    s.visible = false;
     scene.add(s);
   });
 
-  const perspCam = new THREE.PerspectiveCamera(35, 16 / 9, 0.2, 180);
-  const orthoCam = new THREE.OrthographicCamera(-8, 8, 4.5, -4.5, -50, 180);
+  const perspCam = new THREE.PerspectiveCamera(36, 16 / 9, 0.2, 260);
+  const orthoCam = new THREE.OrthographicCamera(-8, 8, 4.5, -4.5, -80, 260);
 
   let chapterIdx = 0;
-  let viewMode = "story";
-  let skinMode = "dark";
+  let viewMode = "story"; // "overview" | "story" | "ortho" | "code"
+  let themeMode = "dark"; // "dark" | "light"
+  let lang = "zh"; // "zh" | "en"
   let playing = true;
   let localTime = 0;
   let codeMorph = 0;
@@ -551,19 +658,68 @@ export function createInstrumentController({
   const tiltTarget = { x: 0, y: 0 };
   const tiltCurr = { x: 0, y: 0 };
 
-  const camPos = new THREE.Vector3(0, 5.4, 11.4);
-  const camLook = new THREE.Vector3(0, 2.3, 0);
+  const camPos = new THREE.Vector3();
+  const camLook = new THREE.Vector3();
   const desiredPos = new THREE.Vector3();
   const desiredLook = new THREE.Vector3();
   let orthoFrustum = 7.4;
   let desiredFrustum = 7.4;
 
   let morphNodes = [];
+  let pinEls = [];
   const tmpV = new THREE.Vector3();
-  const occSlots = [new THREE.Vector4(0, 1.4, 0, 2.6)];
+  const occSlots = [
+    new THREE.Vector4(-22, 1.4, 0, 2.6),
+    new THREE.Vector4(-7, 1.4, 0, 2.2),
+    new THREE.Vector4(-22, 1.4, 16, 2.6),
+    new THREE.Vector4(-7, 1.4, 16, 2.8),
+    new THREE.Vector4(13, 1.2, 0, 2.6),
+    new THREE.Vector4(13, 1.2, 16, 2.2),
+  ];
 
   function activeChapter() {
     return CHAPTERS[chapterIdx];
+  }
+
+  function tStr(val) {
+    if (val && typeof val === "object") return val[lang] ?? val.zh ?? val.en ?? "";
+    return val ?? "";
+  }
+
+  function syncStationVisibility() {
+    const ch = activeChapter();
+    const isCode = viewMode === "code" && codeMorph > 0.55;
+
+    Object.entries(stages).forEach(([id, st]) => {
+      if (isCode) {
+        st.visible = id === ch.id;
+      } else {
+        // S4/S6 共享金库位置，S8/S9 共享分拣道岔位置——按当前章节切换，避免同坐标重影
+        if (id === "S4") st.visible = ch.id === "S4";
+        else if (id === "S6") st.visible = ch.id !== "S4";
+        else if (id === "S8") st.visible = ch.id === "S8";
+        else if (id === "S9") st.visible = ch.id !== "S8";
+        else st.visible = true;
+      }
+      if (id !== ch.id) st.scale.set(1, 1, 1);
+    });
+  }
+
+  function rebuildOverviewPins() {
+    overviewPinsEl.innerHTML = "";
+    pinEls = OVERVIEW_PINS.map((pin) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `ov-pin sem-${pin.semantic}`;
+      btn.innerHTML = `<span class="ov-dot"></span><span class="ov-txt">${pin[lang]}</span>`;
+      btn.addEventListener("click", () => {
+        setChapter(pin.chapterIdx);
+        setViewMode("story");
+        onViewModeChange?.("story");
+      });
+      overviewPinsEl.appendChild(btn);
+      return { pin, el: btn };
+    });
   }
 
   function rebuildCodeMorphDOM() {
@@ -576,7 +732,7 @@ export function createInstrumentController({
 
     const cap = document.createElement("div");
     cap.className = "morph-caption";
-    cap.textContent = ch.codeTransform.caption;
+    cap.textContent = tStr(ch.codeTransform.caption);
     stageBox.appendChild(cap);
 
     const row = document.createElement("div");
@@ -604,19 +760,24 @@ export function createInstrumentController({
 
   function applyEntityHighlights() {
     const ch = activeChapter();
-    const st = stages[ch.id];
-    if (!st) return;
-    st.traverse((o) => {
-      if (!o.isMesh || !o.material) return;
-      const mats = Array.isArray(o.material) ? o.material : [o.material];
-      mats.forEach((m) => {
-        if (!m.isTokenSurfaceMaterial) return;
-        if (!hoveredEntityId) {
-          m.setFocusState(0.0, 0.0);
-        } else {
-          const match = o.userData.entityId === hoveredEntityId;
-          m.setFocusState(match ? 1.0 : 0.0, match ? 0.0 : 0.65);
-        }
+    Object.entries(stages).forEach(([id, st]) => {
+      const isActiveStation = id === ch.id;
+      st.traverse((o) => {
+        if (!o.isMesh || !o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => {
+          if (!m.isTokenSurfaceMaterial) return;
+          if (viewMode === "overview") {
+            // 全景模式下微亮当前所在工位，其余工位保持清晰可读
+            m.setFocusState(isActiveStation ? 0.25 : 0.0, isActiveStation ? 0.0 : 0.16);
+          } else if (hoveredEntityId) {
+            const match = isActiveStation && o.userData.entityId === hoveredEntityId;
+            m.setFocusState(match ? 1.0 : 0.0, match ? 0.0 : 0.65);
+          } else {
+            // 焦点模式下，远处非当前工位轻度退隐 35%，保留全景空间连续感但不抢主焦
+            m.setFocusState(0.0, isActiveStation ? 0.0 : 0.38);
+          }
+        });
       });
     });
   }
@@ -655,13 +816,37 @@ export function createInstrumentController({
     return true;
   }
 
+  function updateOverviewPins(cam) {
+    const show = viewMode === "overview";
+    overviewPinsEl.style.display = show ? "block" : "none";
+    overviewPinsEl.style.opacity = show ? "1" : "0";
+    overviewPinsEl.style.pointerEvents = show ? "auto" : "none";
+    if (!show) return;
+
+    const activeId = activeChapter().id;
+    pinEls.forEach(({ pin, el }) => {
+      const pt = projectToViewport(new THREE.Vector3(...pin.pos), cam);
+      if (!pt.inFront) {
+        el.style.display = "none";
+        return;
+      }
+      el.style.display = "inline-flex";
+      el.style.transform = `translate(${pt.x.toFixed(1)}px, ${pt.y.toFixed(1)}px) translate(-50%, -100%)`;
+      const isCur =
+        pin.chapterIdx === chapterIdx ||
+        (pin.chapterIdx === 5 && activeId === "S4") ||
+        (pin.chapterIdx === 7 && activeId === "S9");
+      el.classList.toggle("is-current", isCur);
+    });
+  }
+
   function renderLeaders(cam) {
     const ch = activeChapter();
     const w = viewportEl.clientWidth || 1;
     const h = viewportEl.clientHeight || 1;
     leaderSvgEl.setAttribute("viewBox", `0 0 ${w} ${h}`);
 
-    if (codeMorph > 0.35) {
+    if (viewMode === "overview" || codeMorph > 0.35) {
       leaderSvgEl.innerHTML = "";
       return;
     }
@@ -669,7 +854,7 @@ export function createInstrumentController({
     const items = hoveredEntityId
       ? (() => {
           const ent = ch.entities.find((e) => e.id === hoveredEntityId);
-          return ent ? [{ entityId: ent.id, text: `${ent.label} · ${ent.exprText}`, semantic: ent.semantic, side: "right", dy: -28 }] : ch.leaders;
+          return ent ? [{ entityId: ent.id, text: `${tStr(ent.label)} · ${ent.exprText}`, semantic: ent.semantic, side: "right", dy: -28 }] : ch.leaders;
         })()
       : ch.leaders;
 
@@ -684,7 +869,8 @@ export function createInstrumentController({
       const pt = projectToViewport(wp, cam);
       if (!pt.inFront) return;
 
-      const textLen = Math.min(280, Math.max(125, item.text.length * 7.8));
+      const labelText = tStr(item.text);
+      const textLen = Math.min(280, Math.max(125, labelText.length * 8.2));
       let dir = item.side === "left" ? -1 : 1;
       if (dir > 0 && pt.x + 42 + textLen > w - 24) dir = -1;
       if (dir < 0 && pt.x - 42 - textLen < 24) dir = 1;
@@ -714,7 +900,7 @@ export function createInstrumentController({
       txt.setAttribute("x", (dir > 0 ? ex + 6 : ex - 6).toFixed(1));
       txt.setAttribute("y", (ey - 7).toFixed(1));
       txt.setAttribute("text-anchor", dir > 0 ? "start" : "end");
-      txt.textContent = item.text;
+      txt.textContent = labelText;
 
       g.append(poly, dot, txt);
       leaderSvgEl.appendChild(g);
@@ -746,18 +932,35 @@ export function createInstrumentController({
     });
   }
 
+  function getStationWorldCam(ch, mode) {
+    if (mode === "overview") {
+      return { pos: OVERVIEW_CAMERA.pos, look: OVERVIEW_CAMERA.look, fov: OVERVIEW_CAMERA.fov };
+    }
+    const off = STATION_OFFSETS[ch.id] || [0, 0, 0];
+    const base = mode === "ortho" ? ch.camOrtho : ch.camStory;
+    if (mode === "code") {
+      return {
+        pos: [off[0] + ch.camStory.look[0], off[1] + ch.camStory.look[1] + 0.15, off[2] + 14.5],
+        look: [off[0] + ch.camStory.look[0], off[1] + ch.camStory.look[1], off[2]],
+        fov: ch.camStory.fov || 35,
+      };
+    }
+    return {
+      pos: [off[0] + base.pos[0], off[1] + base.pos[1], off[2] + base.pos[2]],
+      look: [off[0] + base.look[0], off[1] + base.look[1], off[2] + base.look[2]],
+      fov: base.fov || 35,
+      zoom: base.zoom || 1,
+    };
+  }
+
   function setChapter(idx, { snap = false } = {}) {
     chapterIdx = clamp(Math.round(idx), 0, CHAPTERS.length - 1);
     localTime = 0;
     hoveredEntityId = null;
-
-    Object.entries(stages).forEach(([id, st]) => {
-      st.visible = id === activeChapter().id;
-      st.scale.set(1, 1, 1);
-    });
+    syncStationVisibility();
 
     if (snap) {
-      const c = activeChapter().camStory;
+      const c = getStationWorldCam(activeChapter(), viewMode);
       camPos.set(...c.pos);
       camLook.set(...c.look);
     }
@@ -769,13 +972,27 @@ export function createInstrumentController({
 
   function setViewMode(mode, { instant = false } = {}) {
     viewMode = mode;
-    if (instant) codeMorph = mode === "code" ? 1 : 0;
+    if (instant) {
+      codeMorph = mode === "code" ? 1 : 0;
+      const c = getStationWorldCam(activeChapter(), viewMode);
+      camPos.set(...c.pos);
+      camLook.set(...c.look);
+    }
+    syncStationVisibility();
+    applyEntityHighlights();
+    onViewModeChange?.(mode);
   }
 
-  function setSkinMode(mode) {
-    skinMode = mode;
-    document.documentElement.setAttribute("data-theme", mode === "paper" ? "paper" : "dark");
-    lineRenderer.setMode(mode, scene);
+  function setThemeMode(mode) {
+    themeMode = mode === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", themeMode === "light" ? "paper" : "dark");
+    lineRenderer.setMode(themeMode, scene);
+  }
+
+  function setLang(nextLang) {
+    lang = nextLang === "en" ? "en" : "zh";
+    rebuildOverviewPins();
+    rebuildCodeMorphDOM();
   }
 
   function setHoveredEntity(id) {
@@ -803,38 +1020,51 @@ export function createInstrumentController({
     tiltTarget.y = 0;
   });
 
+  // 初始化所有工位默认展示姿态（S2 默认以压实后的单个 Expr.lit 1000000 静置，绝不侵占右侧 S3 空间）
+  const REST_POSE = { S1: 0.12, S2: 0.90, S3: 0.90, S4: 0.65, S5: 0.44, S6: 0.92, S7: 0.72, S8: 0.65, S9: 0.78 };
+
   function step(dt, instant = false) {
     const ch = activeChapter();
-    if (playing && !instant) {
+    if (playing && !instant && viewMode !== "overview") {
       localTime += dt;
       if (localTime > ch.duration) localTime = ch.duration;
     }
     const u = clamp(localTime / ch.duration, 0, 1);
     onProgressChange?.(u);
 
-    const st = stages[ch.id];
-    st.userData.update(u, skinMode);
+    // 刷新所有可见工位（当前工位跑实时因果动画，其余工位保持优雅展示定帧）
+    Object.entries(stages).forEach(([id, st]) => {
+      if (!st.visible) return;
+      const su = id === ch.id && viewMode !== "overview" ? u : REST_POSE[id] ?? 0.75;
+      st.userData.update(su, themeMode);
+    });
 
     const targetMorph = viewMode === "code" ? 1 : 0;
     codeMorph = instant ? targetMorph : mix(codeMorph, targetMorph, Math.min(1, dt * 6.5));
+    syncStationVisibility();
 
+    const activeSt = stages[ch.id];
     const zScale = mix(1.0, 0.04, eio(codeMorph));
-    st.scale.set(1.0, 1.0, zScale);
+    activeSt.scale.set(1.0, 1.0, zScale);
     tokenGlobals.uMorphGhost.value = eio(codeMorph);
     floorMesh.visible = codeMorph < 0.88;
+    campusFlow.visible = codeMorph < 0.45;
 
-    const damp = instant ? 1 : Math.min(1, dt * 5.8);
+    // 全景放宽景深雾与坐标中心，焦点模式收紧聚焦当前工位
+    const isOv = viewMode === "overview";
+    tokenGlobals.uFogNear.value = isOv ? 58.0 : 28.0;
+    tokenGlobals.uFogFar.value = isOv ? 148.0 : 84.0;
+    const off = STATION_OFFSETS[ch.id] || [0, 0, 0];
+    tokenGlobals.uGridCenter.value.set(isOv ? -3.0 : off[0], isOv ? 7.0 : off[2]);
+
+    const damp = instant ? 1 : Math.min(1, dt * 5.2);
     tiltCurr.x = instant ? 0 : mix(tiltCurr.x, viewMode === "code" ? 0 : tiltTarget.x, Math.min(1, dt * 6));
     tiltCurr.y = instant ? 0 : mix(tiltCurr.y, viewMode === "code" ? 0 : tiltTarget.y, Math.min(1, dt * 6));
 
-    const cfg = viewMode === "ortho" ? ch.camOrtho : ch.camStory;
-    if (viewMode === "code") {
-      desiredPos.set(ch.camStory.look[0], ch.camStory.look[1] + 0.15, 14.5);
-      desiredLook.set(ch.camStory.look[0], ch.camStory.look[1], 0);
-    } else {
-      desiredPos.set(cfg.pos[0] + tiltCurr.x * 6.5, cfg.pos[1] - tiltCurr.y * 3.5, cfg.pos[2]);
-      desiredLook.set(...cfg.look);
-    }
+    const cfg = getStationWorldCam(ch, viewMode);
+    const tiltMul = isOv ? 11.0 : 6.2;
+    desiredPos.set(cfg.pos[0] + tiltCurr.x * tiltMul, cfg.pos[1] - tiltCurr.y * (isOv ? 5.0 : 3.2), cfg.pos[2]);
+    desiredLook.set(...cfg.look);
     camPos.lerp(desiredPos, damp);
     camLook.lerp(desiredLook, damp);
 
@@ -845,7 +1075,7 @@ export function createInstrumentController({
 
     const activeCam = viewMode === "ortho" ? orthoCam : perspCam;
     if (viewMode === "ortho") {
-      desiredFrustum = 6.6 / (ch.camOrtho.zoom || 1);
+      desiredFrustum = 6.6 / (cfg.zoom || 1);
       orthoFrustum = instant ? desiredFrustum : mix(orthoFrustum, desiredFrustum, damp);
       orthoCam.left = -orthoFrustum * aspect;
       orthoCam.right = orthoFrustum * aspect;
@@ -857,21 +1087,23 @@ export function createInstrumentController({
       orthoCam.updateMatrixWorld();
     } else {
       perspCam.aspect = aspect;
-      perspCam.fov = ch.camStory.fov || 35;
+      perspCam.fov = cfg.fov || 36;
       perspCam.position.copy(camPos);
       perspCam.lookAt(camLook);
       perspCam.updateProjectionMatrix();
       perspCam.updateMatrixWorld();
     }
 
-    lineRenderer.setOccluders(occSlots, 1);
+    lineRenderer.setOccluders(occSlots, occSlots.length);
     lineRenderer.render(scene, activeCam);
     renderLeaders(activeCam);
+    updateOverviewPins(activeCam);
     updateCodeMorphOverlay(activeCam);
   }
 
+  rebuildOverviewPins();
   setChapter(0, { snap: true });
-  setSkinMode("dark");
+  setThemeMode("dark");
 
   let lastTs = performance.now();
   let rafId = 0;
@@ -886,12 +1118,13 @@ export function createInstrumentController({
   return {
     setChapter,
     setViewMode,
-    setSkinMode,
+    setThemeMode,
+    setLang,
     setHoveredEntity,
     setPlaying,
     setProgress,
     renderInstant: () => step(0, true),
-    getState: () => ({ chapterIdx, viewMode, skinMode, playing, progress: localTime / activeChapter().duration }),
+    getState: () => ({ chapterIdx, viewMode, themeMode, lang, playing, progress: localTime / activeChapter().duration }),
     dispose: () => cancelAnimationFrame(rafId),
   };
 }
