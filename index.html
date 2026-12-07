@@ -778,17 +778,16 @@
       const S = UI_STRINGS[currentLang];
       const ep02 = SITE_LINKS.videos.ep02;
       const ep01 = SITE_LINKS.videos.ep01;
-      const items = [
-        `<a class="res-link is-bili" href="${ep02.bilibiliUrl}" target="_blank" rel="noopener noreferrer" title="${t(ep02.title)}">${ICON_VIDEO}<span>${S.links.bilibili} · ${ep02.code}</span><span class="arrow">↗</span></a>`,
-        `<a class="res-link is-yt" href="${ep02.youtubeUrl}" target="_blank" rel="noopener noreferrer" title="${t(ep02.title)}">${ICON_VIDEO}<span>${S.links.youtube} · ${ep02.code}</span><span class="arrow">↗</span></a>`,
-        `<a class="res-link is-src" href="${SITE_LINKS.repoUrl}" target="_blank" rel="noopener noreferrer" title="GitHub: cybernagle/learn-lean-from-scratch">${ICON_CODE}<span>${S.links.repo}</span><span class="arrow">↗</span></a>`,
-      ];
+      const ep02Bili = `<a class="res-link is-bili" href="${ep02.bilibiliUrl}" target="_blank" rel="noopener noreferrer" title="${t(ep02.title)}">${ICON_VIDEO}<span>${S.links.bilibili} · ${ep02.code}</span><span class="arrow">↗</span></a>`;
+      const ep02Yt = `<a class="res-link is-yt" href="${t(ep02.youtubeUrl)}" target="_blank" rel="noopener noreferrer" title="${t(ep02.title)}">${ICON_VIDEO}<span>${S.links.youtube} · ${ep02.code}</span><span class="arrow">↗</span></a>`;
+      const repoLink = `<a class="res-link is-src" href="${SITE_LINKS.repoUrl}" target="_blank" rel="noopener noreferrer" title="GitHub: cybernagle/learn-lean-from-scratch">${ICON_CODE}<span>${S.links.repo}</span><span class="arrow">↗</span></a>`;
+
+      const items = currentLang === "en" ? [ep02Yt, ep02Bili, repoLink] : [ep02Bili, ep02Yt, repoLink];
       if (isOverview) {
-        items.push(
-          `<a class="res-link is-bili" href="${ep01.bilibiliUrl}" target="_blank" rel="noopener noreferrer" title="${t(ep01.title)}">${ICON_VIDEO}<span>${S.links.bilibili} · ${ep01.code}</span><span class="arrow">↗</span></a>`,
-          `<a class="res-link is-yt" href="${ep01.youtubeUrl}" target="_blank" rel="noopener noreferrer" title="${t(ep01.title)}">${ICON_VIDEO}<span>${S.links.youtube} · ${ep01.code}</span><span class="arrow">↗</span></a>`,
-          `<a class="res-link is-src" href="${SITE_LINKS.lean4KernelUrl}" target="_blank" rel="noopener noreferrer" title="leanprover/lean4 src/kernel">${ICON_CODE}<span>Lean 4 Kernel</span><span class="arrow">↗</span></a>`,
-        );
+        const ep01Bili = `<a class="res-link is-bili" href="${ep01.bilibiliUrl}" target="_blank" rel="noopener noreferrer" title="${t(ep01.title)}">${ICON_VIDEO}<span>${S.links.bilibili} · ${ep01.code}</span><span class="arrow">↗</span></a>`;
+        const ep01Yt = `<a class="res-link is-yt" href="${t(ep01.youtubeUrl)}" target="_blank" rel="noopener noreferrer" title="${t(ep01.title)}">${ICON_VIDEO}<span>${S.links.youtube} · ${ep01.code}</span><span class="arrow">↗</span></a>`;
+        const kernelLink = `<a class="res-link is-src" href="${SITE_LINKS.lean4KernelUrl}" target="_blank" rel="noopener noreferrer" title="leanprover/lean4 src/kernel">${ICON_CODE}<span>Lean 4 Kernel</span><span class="arrow">↗</span></a>`;
+        items.push(...(currentLang === "en" ? [ep01Yt, ep01Bili, kernelLink] : [ep01Bili, ep01Yt, kernelLink]));
       }
       resourceBar.innerHTML = items.join("");
     }

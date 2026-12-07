@@ -109,7 +109,10 @@ export const SITE_LINKS = {
     ep02: {
       code: "EP02",
       bilibiliUrl: "https://www.bilibili.com/video/BV1rFCwzAEg4",
-      youtubeUrl: "https://www.youtube.com/watch?v=B6g2MTN0nIk",
+      youtubeUrl: {
+        zh: "https://www.youtube.com/watch?v=B6g2MTN0nIk",
+        en: "https://youtu.be/lw4SQWVSkk4",
+      },
       title: {
         zh: "走进 by rfl：Lean 4 内核如何证明 1 + 1 = 2",
         en: "Inside by rfl: How the Kernel Proves 1 + 1 = 2",
