@@ -34,11 +34,11 @@ export const UI_STRINGS = {
       code: "GEOMETRY → CODE TRANSFORM · 悬停代码块联动预览",
     },
     overviewBanner: {
-      eyebrow: "SYSTEM ARCHITECTURE · 01 — 09",
-      title: "Lean 4 内核全景：从表面语法到归约边界",
+      eyebrow: "3-TIER ARCHITECTURE · ENTRY → APP → KERNEL",
+      title: "Lean 4 三层内核全景：入口层 · 应用层 · 内核底层",
       body: [
-        "这是整台 RFL 证明机器的空间总览：左上高台是表面语法入口（S1），经中层压模机与柯里化应用树（S2–S3）转译为内核 Expr；随后进入内核金库比对 Eq.refl 与 whnf 规约引擎（S4–S6）。",
-        "右侧对比区展示了为什么不用 CPU 硬件比特通道（S7），以及 Nat.add 按右参递归分拣时的归约边界与数学归纳法起点（S8–S9）。点击任意工位或底部刻度即可飞入锁定焦点。",
+        "整座机器严格按 Lean 4 的三层架构竖向分层：顶层（+11）为表面语法入口（S1），经竖直漏斗落入中层（0）的压模机与柯里化 Application 构建层（S2–S3）；再沿升降竖井下潜至底层（-11）的内核金库 Eq.refl 与 whnf 规约引擎（S4–S6）。",
+        "右侧边界翼并排对比了硬件 CPU 比特通道（S7，中层）与内核级 Nat.add 按右参分拣道岔及数学归纳法起点（S8–S9，底层）。点击任意工位或底部刻度即可平滑飞入锁定焦点。",
       ],
     },
   },
@@ -72,44 +72,47 @@ export const UI_STRINGS = {
       code: "GEOMETRY → CODE TRANSFORM · HOVER TOKEN TO INSPECT",
     },
     overviewBanner: {
-      eyebrow: "SYSTEM ARCHITECTURE · 01 — 09",
-      title: "Lean 4 Kernel Panorama: From Surface Syntax to Reduction Boundary",
+      eyebrow: "3-TIER ARCHITECTURE · ENTRY → APP → KERNEL",
+      title: "Lean 4 3-Tier Panorama: Surface · Application · Kernel",
       body: [
-        "This unified campus maps the entire RFL proof machine in one continuous space: surface syntax drops from the top intake deck (S1) into the literal press and curried application line (S2–S3), then enters the kernel core for Eq.refl checking and whnf reduction (S4–S6).",
-        "Across the boundary divider on the right, the hardware ALU contrasts raw bits against symbolic fvar x (S7), leading to the Nat.add right-argument sorter and the birth of Mathematical Induction (S8–S9). Click any station pin or step tick to fly directly into focus.",
+        "The machine is stacked vertically into three architectural tiers mirroring Lean 4 itself: Surface Syntax Intake on the Top Floor (+11, S1) drops through the vertical chute into the Middle Floor (0) Press & Curried Application deck (S2–S3), then descends the elevator shaft to the Bottom Floor (-11) Kernel Core with Eq.refl & whnf (S4–S6).",
+        "On the adjacent right wing, the middle level contrasts the 8-bit CPU ALU (S7) while the kernel level reveals Nat.add's right-argument sorter and the birth of Mathematical Induction (S8–S9). Click any station pin or step tick to fly into focus.",
       ],
     },
   },
 };
 
-/* 统一全景空间工位坐标（所有模型共处于同一张连续 3D 蓝图世界里） */
+/* 统一三层竖向架构坐标：
+   - 顶层 Surface / Entry (y = +11): S1 符号入口台
+   - 中层 Elaboration / Application (y = 0): S2 压模机, S3 柯里化应用树 | 右翼 S7 CPU ALU
+   - 底层 Kernel Core (y = -11): S5 whnf 压折机, S4/S6 Eq.refl 金库锁 | 右翼 S8/S9 Nat.add 分拣道岔 */
 export const STATION_OFFSETS = {
-  S1: [-22, 7.6, 0],
-  S2: [-22, 0, 0],
-  S3: [-7, 0, 0],
-  S4: [-7, 0, 16],
-  S5: [-22, 0, 16],
-  S6: [-7, 0, 16],
-  S7: [13, 0, 0],
-  S8: [13, 0, 16],
-  S9: [13, 0, 16],
+  S1: [-12, 11, 0],
+  S2: [-12, 0, 0],
+  S3: [2, 0, 0],
+  S4: [2, -11, 0],
+  S5: [-12, -11, 0],
+  S6: [2, -11, 0],
+  S7: [25, 0, 0],
+  S8: [25, -11, 0],
+  S9: [25, -11, 0],
 };
 
-/* 全景模式下的 7 个物理工位大头针（点击直飞对应章节） */
+/* 全景模式下的 7 个分层工位大头针（点击直飞对应章节） */
 export const OVERVIEW_PINS = [
-  { chapterIdx: 0, pos: [-22, 10.6, -1.6], semantic: "const", zh: "01 符号入口台", en: "01 Syntax Intake" },
-  { chapterIdx: 1, pos: [-22, 5.8, 0.8], semantic: "const", zh: "02 字面量压模机", en: "02 Lit Press" },
-  { chapterIdx: 2, pos: [-7, 5.2, 0.0], semantic: "app", zh: "03 柯里化应用树", en: "03 Curried App" },
-  { chapterIdx: 4, pos: [-22, 5.6, 16.0], semantic: "lambda", zh: "05 whnf 规约龙门", en: "05 whnf Press" },
-  { chapterIdx: 5, pos: [-7, 5.6, 15.2], semantic: "proof", zh: "04·06 Eq.refl 金库锁", en: "04·06 Eq.refl Vault" },
-  { chapterIdx: 6, pos: [13, 3.2, 0.0], semantic: "error", zh: "07 CPU 8-BIT ALU", en: "07 CPU ALU" },
-  { chapterIdx: 7, pos: [13, 5.0, 16.0], semantic: "lambda", zh: "08·09 Nat.add 分拣道岔", en: "08·09 Nat.add Sorter" },
+  { chapterIdx: 0, pos: [-12, 15.2, -1.6], semantic: "const", zh: "L3 · 01 符号入口台", en: "L3 · 01 Syntax Intake" },
+  { chapterIdx: 1, pos: [-12, 6.4, 0.4], semantic: "const", zh: "L2 · 02 字面量压模机", en: "L2 · 02 Lit Press" },
+  { chapterIdx: 2, pos: [2, 6.2, 0.0], semantic: "app", zh: "L2 · 03 柯里化 Application", en: "L2 · 03 Curried App" },
+  { chapterIdx: 4, pos: [-12, -4.8, 0.0], semantic: "lambda", zh: "L1 · 05 whnf 规约龙门", en: "L1 · 05 whnf Press" },
+  { chapterIdx: 5, pos: [2, -4.8, 0.0], semantic: "proof", zh: "L1 · 04·06 Eq.refl 金库锁", en: "L1 · 04·06 Eq.refl Vault" },
+  { chapterIdx: 6, pos: [25, 3.6, 0.0], semantic: "error", zh: "L2 · 07 CPU 8-BIT ALU", en: "L2 · 07 CPU ALU" },
+  { chapterIdx: 7, pos: [25, -5.0, 0.0], semantic: "lambda", zh: "L1 · 08·09 Nat.add 分拣道岔", en: "L1 · 08·09 Nat.add Sorter" },
 ];
 
 export const OVERVIEW_CAMERA = {
-  pos: [-3.5, 41.0, 62.0],
-  look: [-3.5, 2.2, 7.5],
-  fov: 40,
+  pos: [13.5, 13.0, 73.0],
+  look: [10.8, 0.5, 0.0],
+  fov: 38,
 };
 
 export const CHAPTERS = [

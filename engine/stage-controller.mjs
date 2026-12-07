@@ -39,9 +39,12 @@ function springOut(u) {
 }
 
 /* =====================================================================
-   全景空间蓝图连接线：用纯线条将 S1–S9 串联为一座连续的 Lean 4 内核工厂
+   三层竖向架构楼板 + 落料导杆 + 升降竖井 + 空间蓝图连接线
+   - L3 Surface / Entry (y = +11)
+   - L2 Elaboration / Application (y = 0)  |  右翼 S7 CPU ALU (y = 0)
+   - L1 Kernel Core (y = -11)              |  右翼 S8/S9 Nat.add 分拣 (y = -11)
    ===================================================================== */
-function makeFlowLine(pts, semantic, opacity = 0.72) {
+function makeFlowLine(pts, semantic, opacity = 0.78) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
   const mat = new THREE.LineBasicMaterial({ color: UI_TOKENS.borderCrisp, transparent: true, opacity, depthWrite: false });
@@ -51,14 +54,13 @@ function makeFlowLine(pts, semantic, opacity = 0.72) {
   return seg;
 }
 
-function addDashedSegment(arr, a, b, dash = 0.65, gap = 0.42) {
+function addDashed(arr, a, b, dash = 0.55, gap = 0.35) {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const dz = b[2] - a[2];
   const len = Math.hypot(dx, dy, dz);
   if (len < 1e-4) return;
-  const step = dash + gap;
-  for (let d = 0; d < len; d += step) {
+  for (let d = 0; d < len; d += dash + gap) {
     const t0 = d / len;
     const t1 = Math.min(1, (d + dash) / len);
     arr.push(
@@ -68,55 +70,161 @@ function addDashedSegment(arr, a, b, dash = 0.65, gap = 0.42) {
   }
 }
 
-function buildCampusFlowLines() {
-  const g = new THREE.Group();
-  const y = 0.04;
+function buildThreeTierArchitecture(M, deckMat) {
+  const arch = new THREE.Group();
 
-  // 1) S1 高台 (-22, 7.6, 0) → S2 压模机漏斗 (-22, 6.24, 0) 垂直虚轴 + 4 根极简高台角标线
+  // ----- 1. 主塔四根重型竖向角柱 (x = -19, +10; z = -5.6, +5.6; y = -11.5 .. +14.5) -----
+  for (const cx of [-19.2, 10.2]) {
+    for (const cz of [-5.8, 5.8]) {
+      const col = new THREE.Mesh(new RoundedBoxGeometry(0.46, 26.2, 0.46, 2, 0.04), M.castIron);
+      col.position.set(cx, 1.5, cz);
+      arch.add(col);
+    }
+  }
+
+  // ----- 2. L3 顶层楼板 (y = +11, 围绕 S1 (-12, +11, 0) 带真实 r=1.75 圆形开孔) -----
+  {
+    const s = new THREE.Shape();
+    s.moveTo(-19.2, -5.8);
+    s.lineTo(-4.8, -5.8);
+    s.lineTo(-4.8, 4.2);
+    s.lineTo(-19.2, 4.2);
+    s.closePath();
+    const hole = new THREE.Path();
+    hole.absarc(-12, 0, 1.75, 0, Math.PI * 2, true);
+    s.holes.push(hole);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.42, bevelEnabled: false, curveSegments: 56 });
+    geo.rotateX(Math.PI / 2); // 顶面精确位于 y = 0，底面 -0.42
+    const topSlab = new THREE.Mesh(geo, deckMat);
+    topSlab.position.y = 11.0;
+    arch.add(topSlab);
+
+    // 顶层前缘与侧缘细压条
+    const rim = new THREE.Mesh(new RoundedBoxGeometry(14.6, 0.14, 0.18, 2, 0.02), M.titanium);
+    rim.position.set(-12, 10.95, 4.24);
+    arch.add(rim);
+
+    // 4 根竖向镀铬落料导杆 + 2 道导环，严格连通 L3 圆孔 (y=+11) 与 L2 S2 压模机漏斗 (y=+6.24)
+    const rodR = 1.82 * Math.SQRT1_2;
+    for (const sx of [-rodR, rodR]) {
+      for (const sz of [-rodR, rodR]) {
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 5.4, 14), M.chromeRod);
+        rod.position.set(-12 + sx, 8.3, sz);
+        arch.add(rod);
+      }
+    }
+    [7.4, 9.2].forEach((ry) => {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(1.82, 0.05, 10, 42), M.titanium);
+      band.rotation.x = Math.PI / 2;
+      band.position.set(-12, ry, 0);
+      arch.add(band);
+    });
+  }
+
+  // ----- 3. L2 中层楼板 (y = 0, 承载 S2 压模机 & S3 Application 树，右侧带前敞口竖井护边) -----
+  {
+    const midSlab = new THREE.Mesh(new THREE.BoxGeometry(29.8, 0.46, 11.8), deckMat);
+    midSlab.position.set(-4.5, -0.23, 0);
+    arch.add(midSlab);
+
+    const frontEdge = new THREE.Mesh(new RoundedBoxGeometry(29.8, 0.14, 0.18, 2, 0.02), M.titanium);
+    frontEdge.position.set(-4.5, -0.02, 5.88);
+    arch.add(frontEdge);
+
+    // 中层右侧下降至底层的两根竖向齿条升降导柱 (x = 7.4, 9.6; y = -11 .. 0)
+    [7.4, 9.6].forEach((mx) => {
+      const mast = new THREE.Mesh(new RoundedBoxGeometry(0.28, 10.9, 0.28, 2, 0.02), M.gunmetal);
+      mast.position.set(mx, -5.5, -2.4);
+      arch.add(mast);
+      for (let i = 0; i < 16; i++) {
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.08), M.titanium);
+        tooth.position.set(mx, -10.5 + i * 0.65, -2.22);
+        arch.add(tooth);
+      }
+    });
+  }
+
+  // ----- 4. L1 底层内核楼板 (y = -11, 承载 S5 whnf 压折机 & S4/S6 Eq.refl 金库锁) -----
+  {
+    const botSlab = new THREE.Mesh(new THREE.BoxGeometry(29.8, 0.48, 12.2), deckMat);
+    botSlab.position.set(-4.5, -11.24, 0);
+    arch.add(botSlab);
+
+    const frontEdge = new THREE.Mesh(new RoundedBoxGeometry(29.8, 0.14, 0.18, 2, 0.02), M.titanium);
+    frontEdge.position.set(-4.5, -11.02, 6.08);
+    arch.add(frontEdge);
+  }
+
+  // ----- 5. 右翼对比区双层平台：L2 S7 CPU ALU (x=25, y=0) + L1 S8/S9 分拣道岔 (x=25, y=-11) -----
+  {
+    const cpuSlab = new THREE.Mesh(new THREE.BoxGeometry(21.0, 0.44, 11.4), deckMat);
+    cpuSlab.position.set(25.5, -0.22, 0);
+    arch.add(cpuSlab);
+
+    const sortSlab = new THREE.Mesh(new THREE.BoxGeometry(27.0, 0.48, 15.0), deckMat);
+    sortSlab.position.set(28.0, -11.24, 0);
+    arch.add(sortSlab);
+
+    // 右翼支撑立柱（连通 L1 与 L2）
+    for (const sx of [15.4, 35.6]) {
+      for (const sz of [-5.2, 5.2]) {
+        const col = new THREE.Mesh(new RoundedBoxGeometry(0.36, 11.0, 0.36, 2, 0.03), M.castIron);
+        col.position.set(sx, -5.5, sz);
+        arch.add(col);
+      }
+    }
+  }
+
+  // ----- 6. 纯线条建筑标尺与层间流向箭头 -----
+  const flowLines = new THREE.Group();
   const constPts = [];
-  addDashedSegment(constPts, [-22, 7.6, 0], [-22, 5.2, 0], 0.25, 0.20);
-  // S2 → S3 前端转译主干线
-  constPts.push(-16.5, y, 0, -13.2, y, 0);
-  constPts.push(-13.7, y, -0.35, -13.2, y, 0, -13.7, y, 0.35, -13.2, y, 0);
-
-  // 2) S3 应用树 (-7, 0, 0) → S4/S6 Eq.refl 金库 (-7, 0, 16) 语法入核通道
   const appPts = [];
-  addDashedSegment(appPts, [-7, y, 3.2], [-7, y, 11.4], 0.75, 0.45);
-  appPts.push(-7.4, y, 10.8, -7, y, 11.4, -6.6, y, 10.8, -7, y, 11.4);
-
-  // 3) S4/S6 金库 (-7, 0, 16) ⇄ S5 whnf 压折机 (-22, 0, 16) 规约往返闭环
   const lamPts = [];
-  addDashedSegment(lamPts, [-12.2, y, 15.1], [-17.4, y, 15.1], 0.65, 0.40);
-  lamPts.push(-16.8, y, 14.75, -17.4, y, 15.1, -16.8, y, 15.45, -17.4, y, 15.1);
-  addDashedSegment(lamPts, [-17.4, y, 16.9], [-12.2, y, 16.9], 0.65, 0.40);
-  lamPts.push(-12.8, y, 16.55, -12.2, y, 16.9, -12.8, y, 17.25, -12.2, y, 16.9);
-
-  // 4) 核心区 → 边界对比区 (x = +3 纵向虚线分隔线 + S7 → S8/S9 连线)
   const proofPts = [];
-  addDashedSegment(proofPts, [2.5, y, -7.5], [2.5, y, 24.5], 0.9, 0.65);
-  addDashedSegment(proofPts, [13, y, 4.6], [13, y, 10.6], 0.65, 0.45);
-  proofPts.push(12.6, y, 10.0, 13, y, 10.6, 13.4, y, 10.0, 13, y, 10.6);
+  const rulerPts = [];
 
-  // 5) 园区外围建筑坐标框（给全景视图强空间边界锚定感）
-  const framePts = [
-    -30, y, -7.5, 25, y, -7.5,
-    25, y, -7.5, 25, y, 24.5,
-    25, y, 24.5, -30, y, 24.5,
-    -30, y, 24.5, -30, y, -7.5,
-  ];
+  // L3 (-12, +11) → L2 (-12, +6.2) 落料中心虚轴
+  addDashed(constPts, [-12, 11.2, 0], [-12, 5.4, 0], 0.35, 0.25);
+  // L2 S2 → S3 水平蓝图流向线
+  constPts.push(-6.5, 0.06, 2.2, -2.5, 0.06, 2.2);
+  constPts.push(-3.1, 0.06, 1.85, -2.5, 0.06, 2.2, -3.1, 0.06, 2.55, -2.5, 0.06, 2.2);
 
-  g.add(
-    makeFlowLine(framePts, "structure", 0.55),
-    makeFlowLine(constPts, "const", 0.85),
-    makeFlowLine(appPts, "app", 0.85),
-    makeFlowLine(lamPts, "lambda", 0.85),
-    makeFlowLine(proofPts, "proof", 0.68),
+  // L2 S3 (x=+8.5, y=0) ↓ 竖向下降流向线至 L1 金库 (y=-11)
+  addDashed(appPts, [8.5, -0.2, 2.4], [8.5, -10.8, 2.4], 0.55, 0.35);
+  appPts.push(8.15, -10.2, 2.4, 8.5, -10.8, 2.4, 8.85, -10.2, 2.4, 8.5, -10.8, 2.4);
+
+  // L1 金库 (x=+2) ⇄ S5 whnf (x=-12) 底层规约往返线
+  addDashed(lamPts, [-3.6, -10.92, 3.2], [-7.2, -10.92, 3.2], 0.45, 0.3);
+  lamPts.push(-6.7, -10.92, 2.85, -7.2, -10.92, 3.2, -6.7, -10.92, 3.55, -7.2, -10.92, 3.2);
+  addDashed(lamPts, [-7.2, -10.92, 4.2], [-3.6, -10.92, 4.2], 0.45, 0.3);
+  lamPts.push(-4.1, -10.92, 3.85, -3.6, -10.92, 4.2, -4.1, -10.92, 4.55, -3.6, -10.92, 4.2);
+
+  // 主塔与右翼对比区之间的垂直虚线边界 (x = +12.8)
+  addDashed(proofPts, [12.8, -11.0, 0], [12.8, 12.5, 0], 0.75, 0.5);
+  // 右翼 L2 CPU → L1 Sorter 逻辑引导虚线
+  addDashed(proofPts, [25.0, -0.4, 3.5], [25.0, -10.8, 3.5], 0.55, 0.38);
+
+  // 左侧三层标高刻度尺 (x = -20.8, y = -11 .. +14)
+  rulerPts.push(-20.8, -11.0, 5.8, -20.8, 14.0, 5.8);
+  for (let y = -11; y <= 14; y += 1) {
+    const isFloor = y === -11 || y === 0 || y === 11;
+    const len = isFloor ? 1.1 : 0.35;
+    rulerPts.push(-20.8, y, 5.8, -20.8 + len, y, 5.8);
+  }
+
+  flowLines.add(
+    makeFlowLine(rulerPts, "structure", 0.65),
+    makeFlowLine(constPts, "const", 0.88),
+    makeFlowLine(appPts, "app", 0.88),
+    makeFlowLine(lamPts, "lambda", 0.88),
+    makeFlowLine(proofPts, "proof", 0.72),
   );
-  return g;
+
+  return { arch, flowLines };
 }
 
 /* =====================================================================
-   构建 S1–S9 统一空间工位（高精度 v3 模型 × 连续全景坐标 × 双语实体绑定）
+   构建 S1–S9 统一三层架构工位（高精度 v3 模型 + 修复 S1 键块完整落入漏斗）
    ===================================================================== */
 function buildStages(M) {
   const stages = {};
@@ -147,41 +255,19 @@ function buildStages(M) {
     return obj;
   }
 
-  // ----- S1: 顶层符号台（真实立于 S2 压模机正上方 y=7.6） -----
+  // ----- S1 (L3 顶层 y=+11): 符号台 + 12 螺栓圆形法兰入口，键块完整穿过圆孔落入下层压模机！ -----
+  let s2PressRef = null;
   {
     const g = new THREE.Group();
     g.position.set(...STATION_OFFSETS.S1);
-
-    // 顶层圆形真开孔平台板 + 4 根纤细落地承重立柱（连接至 y=0，让全景视角里上下两层真连接、不悬空！）
-    const slabShape = new THREE.Shape();
-    slabShape.moveTo(-5.8, -3.4);
-    slabShape.lineTo(5.8, -3.4);
-    slabShape.lineTo(5.8, 3.0);
-    slabShape.lineTo(-5.8, 3.0);
-    slabShape.closePath();
-    const hole = new THREE.Path();
-    hole.absarc(0, 0, 1.75, 0, Math.PI * 2, true);
-    slabShape.holes.push(hole);
-    const slabGeo = new THREE.ExtrudeGeometry(slabShape, { depth: 0.28, bevelEnabled: false, curveSegments: 48 });
-    slabGeo.rotateX(Math.PI / 2);
-    const slab = new THREE.Mesh(slabGeo, M.castIron);
-    g.add(slab);
-
-    for (const sx of [-5.2, 5.2]) {
-      for (const sz of [-2.9, 2.5]) {
-        const stilt = new THREE.Mesh(new THREE.BoxGeometry(0.22, 7.5, 0.22), M.gunmetal);
-        stilt.position.set(sx, -3.85, sz);
-        g.add(stilt);
-      }
-    }
 
     const funnelGroup = new THREE.Group();
     const collarFlange = createFlange(
       { shape: "round", outerR: 2.18, innerR: 1.74, t: 0.14, boltCount: 12, boltDir: 1, mat: M.titanium, bevel: 0.018 },
       M,
     );
-    const holeLiner = new THREE.Mesh(new THREE.CylinderGeometry(1.74, 1.74, 0.42, 48, 1, true), M.castIron);
-    holeLiner.position.y = -0.2;
+    const holeLiner = new THREE.Mesh(new THREE.CylinderGeometry(1.74, 1.74, 0.44, 48, 1, true), M.castIron);
+    holeLiner.position.y = -0.22;
     const rimRing = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.085, 16, 48), M.titanium);
     rimRing.rotation.x = Math.PI / 2;
     rimRing.position.y = 0.14;
@@ -211,38 +297,54 @@ function buildStages(M) {
     const t1 = reg("s1_t1", createSymbolTile("1", M, UI_TOKEN_CSS.accentConst));
     const tp = reg("s1_tp", createSymbolTile("+", M, UI_TOKEN_CSS.accentApp));
     const t2 = reg("s1_t2", createSymbolTile("1", M, UI_TOKEN_CSS.accentConst));
+    const tEq = createSymbolTile("=", M, UI_TOKEN_CSS.accentProof);
     const tR = createSymbolTile("2", M, UI_TOKEN_CSS.accentConst);
-    g.add(t1, tp, t2, tR);
+    g.add(t1, tp, t2, tEq, tR);
 
+    // 5 枚键块 (1, +, 1, =, 2) 依次弹起 → 对准漏斗中心 (0,0) → 加速垂直坠落穿过圆孔直达下层压模机 (py: +3.05 → -6.2)！
     g.userData.update = (u) => {
       const tiles = [
-        { m: t1, x0: -2.2, a: 0.08 },
-        { m: tp, x0: -0.75, a: 0.24 },
-        { m: t2, x0: 0.75, a: 0.40 },
-        { m: tR, x0: 2.2, a: 0.56 },
+        { m: t1, x0: -3.0, a: 0.04 },
+        { m: tp, x0: -1.5, a: 0.16 },
+        { m: t2, x0: 0.0, a: 0.28 },
+        { m: tEq, x0: 1.5, a: 0.40 },
+        { m: tR, x0: 3.0, a: 0.52 },
       ];
+      let anyFallingInChute = false;
       tiles.forEach((it) => {
-        const lift = springOut(prog(u, it.a, it.a + 0.14));
-        const drop = eio(prog(u, it.a + 0.14, it.a + 0.36));
-        const px = mix(it.x0, 0, drop);
-        const py = mix(2.5, 2.95, lift) - drop * 3.1;
-        const pz = mix(-1.8, 0, drop);
+        const liftU = springOut(prog(u, it.a, it.a + 0.10));
+        const aimU = eio(prog(u, it.a + 0.08, it.a + 0.22));
+        const plungeU = prog(u, it.a + 0.20, it.a + 0.42);
+        const plungeEase = plungeU * plungeU; // 重力加速坠落
+
+        const px = mix(it.x0, 0, aimU);
+        const pz = mix(-1.85, 0, aimU);
+        const py = mix(2.5, 3.05, liftU) - plungeEase * 9.2; // 一直落到 y = -6.15（穿透圆孔直达下层 S2 压模机喉口）
         it.m.position.set(px, py, pz);
-        it.m.rotation.x = drop * Math.PI * 1.1;
-        it.m.rotation.y = lift * 0.2;
-        it.m.visible = py > -0.35;
+        it.m.rotation.x = aimU * 0.45 + plungeEase * Math.PI * 1.4;
+        it.m.rotation.y = liftU * 0.18;
+        // 进入下层压模机内部 (local y < -5.3, 即世界 y < +5.7) 后被机舱吞入
+        it.m.visible = py > -5.35;
+        if (py < 0.0 && py > -5.35) anyFallingInChute = true;
       });
+
+      if (s2PressRef) {
+        const sc = prog(u, 0.35, 0.92);
+        s2PressRef.userData.scanBar.material.opacity = anyFallingInChute ? 0.72 : Math.sin(sc * Math.PI) * 0.35;
+        s2PressRef.userData.scanBar.position.x = mix(-1.4, 1.4, sc);
+      }
     };
     stages.S1 = g;
   }
 
-  // ----- S2: 四柱双缸液压压模机 + 齿轮传送带 + 百万层氧化铁锈虚影链 -----
+  // ----- S2 (L2 中层 y=0, x=-12): 四柱双缸液压压模机 + 齿轮传送带 + 百万层虚影链 -----
   {
     const g = new THREE.Group();
     g.position.set(...STATION_OFFSETS.S2);
 
     const press = reg("s2_press", createPressEngine(M), "machine");
     press.position.set(0, 0, 0);
+    s2PressRef = press;
     g.add(press);
 
     const belt = createGearedConveyor({ length: 7.4, width: 2.5, gearSpacing: 1.55 }, M);
@@ -290,7 +392,7 @@ function buildStages(M) {
     stages.S2 = g;
   }
 
-  // ----- S3: 精密柯里化应用树 + 齿轮带 + 微型递归子树 -----
+  // ----- S3 (L2 中层 y=0, x=+2): 精密柯里化 Application 树 -----
   {
     const g = new THREE.Group();
     g.position.set(...STATION_OFFSETS.S3);
@@ -341,7 +443,7 @@ function buildStages(M) {
     stages.S3 = g;
   }
 
-  // ----- S4: 外形冲突卡锁（与 S6 共享金库工位坐标 (-7, 0, 16)） -----
+  // ----- S4 (L1 底层内核 y=-11, x=+2): 外形冲突卡锁 -----
   {
     const g = new THREE.Group();
     g.position.set(...STATION_OFFSETS.S4);
@@ -378,7 +480,7 @@ function buildStages(M) {
     stages.S4 = g;
   }
 
-  // ----- S5: whnf 龙门扫描 + reduce_nat 折叠 -----
+  // ----- S5 (L1 底层内核 y=-11, x=-12): whnf 龙门规约 -----
   {
     const g = new THREE.Group();
     g.position.set(...STATION_OFFSETS.S5);
@@ -461,7 +563,7 @@ function buildStages(M) {
     stages.S5 = g;
   }
 
-  // ----- S6: Eq.refl 金库证毕 -----
+  // ----- S6 (L1 底层内核 y=-11, x=+2): Eq.refl 金库证毕 -----
   {
     const g = new THREE.Group();
     g.position.set(...STATION_OFFSETS.S6);
@@ -497,7 +599,7 @@ function buildStages(M) {
     stages.S6 = g;
   }
 
-  // ----- S7: CPU 8-BIT ALU -----
+  // ----- S7 (L2 右翼 y=0, x=+25): CPU 8-BIT ALU -----
   {
     const g = new THREE.Group();
     g.position.set(...STATION_OFFSETS.S7);
@@ -533,7 +635,7 @@ function buildStages(M) {
     stages.S7 = g;
   }
 
-  // ----- S8: Nat.add 精密分拣道岔（0 + x 卡死） -----
+  // ----- S8 (L1 右翼 y=-11, x=+25): Nat.add 分拣道岔卡死 -----
   {
     const g = new THREE.Group();
     g.position.set(...STATION_OFFSETS.S8);
@@ -575,7 +677,7 @@ function buildStages(M) {
     stages.S8 = g;
   }
 
-  // ----- S9: 数学归纳法双分支（与 S8 共享道岔坐标） -----
+  // ----- S9 (L1 右翼 y=-11, x=+25): 数学归纳法双分支 -----
   {
     const g = new THREE.Group();
     g.position.set(...STATION_OFFSETS.S9);
@@ -612,7 +714,7 @@ function buildStages(M) {
 }
 
 /* =====================================================================
-   核心控制器：统一全景园区 + 受控焦点飞行 + 正交蓝图 + 代码变换 + 双语标注
+   核心控制器：三层竖向塔楼全景 + 受控焦点飞行 + 正交蓝图 + 代码变换 + 双语
    ===================================================================== */
 export function createInstrumentController({
   canvas,
@@ -628,28 +730,25 @@ export function createInstrumentController({
   const scene = new THREE.Scene();
 
   const deckMat = createTokenDeckMaterial();
-  const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), deckMat);
-  floorMesh.rotation.x = -Math.PI / 2;
-  floorMesh.position.set(-3, -0.01, 7);
-  scene.add(floorMesh);
-
-  const campusFlow = buildCampusFlowLines();
-  scene.add(campusFlow);
-
   const M = makeRichTokenMaterials();
+
+  const { arch, flowLines } = buildThreeTierArchitecture(M, deckMat);
+  convertGroupToToken(arch);
+  scene.add(arch, flowLines);
+
   const { stages, anchors } = buildStages(M);
   Object.values(stages).forEach((s) => {
     convertGroupToToken(s);
     scene.add(s);
   });
 
-  const perspCam = new THREE.PerspectiveCamera(36, 16 / 9, 0.2, 260);
-  const orthoCam = new THREE.OrthographicCamera(-8, 8, 4.5, -4.5, -80, 260);
+  const perspCam = new THREE.PerspectiveCamera(36, 16 / 9, 0.2, 280);
+  const orthoCam = new THREE.OrthographicCamera(-8, 8, 4.5, -4.5, -80, 280);
 
   let chapterIdx = 0;
-  let viewMode = "story"; // "overview" | "story" | "ortho" | "code"
-  let themeMode = "dark"; // "dark" | "light"
-  let lang = "zh"; // "zh" | "en"
+  let viewMode = "story";
+  let themeMode = "dark";
+  let lang = "zh";
   let playing = true;
   let localTime = 0;
   let codeMorph = 0;
@@ -669,12 +768,12 @@ export function createInstrumentController({
   let pinEls = [];
   const tmpV = new THREE.Vector3();
   const occSlots = [
-    new THREE.Vector4(-22, 1.4, 0, 2.6),
-    new THREE.Vector4(-7, 1.4, 0, 2.2),
-    new THREE.Vector4(-22, 1.4, 16, 2.6),
-    new THREE.Vector4(-7, 1.4, 16, 2.8),
-    new THREE.Vector4(13, 1.2, 0, 2.6),
-    new THREE.Vector4(13, 1.2, 16, 2.2),
+    new THREE.Vector4(-12, 1.4, 0, 2.6),
+    new THREE.Vector4(2, 1.4, 0, 2.2),
+    new THREE.Vector4(-12, -9.6, 0, 2.6),
+    new THREE.Vector4(2, -9.6, 0, 2.8),
+    new THREE.Vector4(25, 1.2, 0, 2.6),
+    new THREE.Vector4(25, -9.8, 0, 2.2),
   ];
 
   function activeChapter() {
@@ -694,7 +793,6 @@ export function createInstrumentController({
       if (isCode) {
         st.visible = id === ch.id;
       } else {
-        // S4/S6 共享金库位置，S8/S9 共享分拣道岔位置——按当前章节切换，避免同坐标重影
         if (id === "S4") st.visible = ch.id === "S4";
         else if (id === "S6") st.visible = ch.id !== "S4";
         else if (id === "S8") st.visible = ch.id === "S8";
@@ -768,14 +866,12 @@ export function createInstrumentController({
         mats.forEach((m) => {
           if (!m.isTokenSurfaceMaterial) return;
           if (viewMode === "overview") {
-            // 全景模式下微亮当前所在工位，其余工位保持清晰可读
-            m.setFocusState(isActiveStation ? 0.25 : 0.0, isActiveStation ? 0.0 : 0.16);
+            m.setFocusState(isActiveStation ? 0.25 : 0.0, isActiveStation ? 0.0 : 0.14);
           } else if (hoveredEntityId) {
             const match = isActiveStation && o.userData.entityId === hoveredEntityId;
             m.setFocusState(match ? 1.0 : 0.0, match ? 0.0 : 0.65);
           } else {
-            // 焦点模式下，远处非当前工位轻度退隐 35%，保留全景空间连续感但不抢主焦
-            m.setFocusState(0.0, isActiveStation ? 0.0 : 0.38);
+            m.setFocusState(0.0, isActiveStation ? 0.0 : 0.42);
           }
         });
       });
@@ -1020,8 +1116,7 @@ export function createInstrumentController({
     tiltTarget.y = 0;
   });
 
-  // 初始化所有工位默认展示姿态（S2 默认以压实后的单个 Expr.lit 1000000 静置，绝不侵占右侧 S3 空间）
-  const REST_POSE = { S1: 0.12, S2: 0.90, S3: 0.90, S4: 0.65, S5: 0.44, S6: 0.92, S7: 0.72, S8: 0.65, S9: 0.78 };
+  const REST_POSE = { S1: 0.02, S2: 0.90, S3: 0.90, S4: 0.65, S5: 0.44, S6: 0.92, S7: 0.72, S8: 0.65, S9: 0.78 };
 
   function step(dt, instant = false) {
     const ch = activeChapter();
@@ -1032,7 +1127,6 @@ export function createInstrumentController({
     const u = clamp(localTime / ch.duration, 0, 1);
     onProgressChange?.(u);
 
-    // 刷新所有可见工位（当前工位跑实时因果动画，其余工位保持优雅展示定帧）
     Object.entries(stages).forEach(([id, st]) => {
       if (!st.visible) return;
       const su = id === ch.id && viewMode !== "overview" ? u : REST_POSE[id] ?? 0.75;
@@ -1047,23 +1141,22 @@ export function createInstrumentController({
     const zScale = mix(1.0, 0.04, eio(codeMorph));
     activeSt.scale.set(1.0, 1.0, zScale);
     tokenGlobals.uMorphGhost.value = eio(codeMorph);
-    floorMesh.visible = codeMorph < 0.88;
-    campusFlow.visible = codeMorph < 0.45;
+    arch.visible = codeMorph < 0.55;
+    flowLines.visible = codeMorph < 0.45;
 
-    // 全景放宽景深雾与坐标中心，焦点模式收紧聚焦当前工位
     const isOv = viewMode === "overview";
-    tokenGlobals.uFogNear.value = isOv ? 58.0 : 28.0;
-    tokenGlobals.uFogFar.value = isOv ? 148.0 : 84.0;
+    tokenGlobals.uFogNear.value = isOv ? 75.0 : 28.0;
+    tokenGlobals.uFogFar.value = isOv ? 175.0 : 84.0;
     const off = STATION_OFFSETS[ch.id] || [0, 0, 0];
-    tokenGlobals.uGridCenter.value.set(isOv ? -3.0 : off[0], isOv ? 7.0 : off[2]);
+    tokenGlobals.uGridCenter.value.set(isOv ? 6.0 : off[0], isOv ? 0.0 : off[2]);
 
     const damp = instant ? 1 : Math.min(1, dt * 5.2);
     tiltCurr.x = instant ? 0 : mix(tiltCurr.x, viewMode === "code" ? 0 : tiltTarget.x, Math.min(1, dt * 6));
     tiltCurr.y = instant ? 0 : mix(tiltCurr.y, viewMode === "code" ? 0 : tiltTarget.y, Math.min(1, dt * 6));
 
     const cfg = getStationWorldCam(ch, viewMode);
-    const tiltMul = isOv ? 11.0 : 6.2;
-    desiredPos.set(cfg.pos[0] + tiltCurr.x * tiltMul, cfg.pos[1] - tiltCurr.y * (isOv ? 5.0 : 3.2), cfg.pos[2]);
+    const tiltMul = isOv ? 10.0 : 6.2;
+    desiredPos.set(cfg.pos[0] + tiltCurr.x * tiltMul, cfg.pos[1] - tiltCurr.y * (isOv ? 4.5 : 3.2), cfg.pos[2]);
     desiredLook.set(...cfg.look);
     camPos.lerp(desiredPos, damp);
     camLook.lerp(desiredLook, damp);
