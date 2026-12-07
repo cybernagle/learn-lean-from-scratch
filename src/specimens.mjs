@@ -91,7 +91,7 @@ export function resetFactoryState(ctx) {
   ctx.vaultLock.userData.coreMat.roughness = 0.44;
   ctx.vaultLock.userData.coreMat.emissive.setHex(0x000000);
   ctx.vaultLock.userData.coreMat.emissiveIntensity = 0;
-  ctx.vaultLock.userData.lampMat.color.setHex(0x2a2c32);
+  ctx.vaultLock.userData.lampMat.color.setHex(0x343844);
   ctx.vaultLock.userData.lampMat.emissive.setHex(0x000000);
   ctx.vaultLock.userData.lampMat.emissiveIntensity = 0;
 
@@ -107,7 +107,7 @@ export function resetFactoryState(ctx) {
   blades.rotation.y = 0;
   switchDriveGear.rotation.z = 0;
   scanConeMat.opacity = 0;
-  sigLampMat.color.setHex(0x2a2c32);
+  sigLampMat.color.setHex(0x343844);
   sigLampMat.emissive.setHex(0x000000);
   sigLampMat.emissiveIntensity = 0;
   sled1.visible = true;
@@ -439,21 +439,21 @@ export const SPECIMENS = [
         blades.rotation.y = 0;
       } else if (t < 5.2) {
         sled1.position.set(-2.95, 0, 0);
-        scanConeMat.color.setHex(0x3ec488);
-        scanConeMat.emissive.setHex(0x3ec488);
-        scanConeMat.opacity = 0.30;
+        scanConeMat.color.setHex(COLORS.okGreen);
+        scanConeMat.emissive.setHex(COLORS.okGreen);
+        scanConeMat.opacity = 0.36;
         const swU = springOut(prog(t, 3.2, 4.2));
         blades.rotation.y = swU * SWITCH_ANGLE;
         if (swU > 0.5) {
           sigLampMat.color.setHex(COLORS.okGreen);
           sigLampMat.emissive.setHex(COLORS.okGreen);
-          sigLampMat.emissiveIntensity = 0.8;
+          sigLampMat.emissiveIntensity = 0.78;
         }
       } else {
         blades.rotation.y = SWITCH_ANGLE;
         sigLampMat.color.setHex(COLORS.okGreen);
         sigLampMat.emissive.setHex(COLORS.okGreen);
-        sigLampMat.emissiveIntensity = 0.8;
+        sigLampMat.emissiveIntensity = 0.78;
         const goU = eio(prog(t, 5.2, 9.2));
         const tx = mix(-2.95, 11.5, goU);
         const tz = tx > 0 ? -tx * 0.34 : 0;
@@ -495,12 +495,12 @@ export const SPECIMENS = [
       sled2.rotation.y = 0;
 
       if (t >= 2.3) {
-        scanConeMat.color.setHex(0xe04842);
-        scanConeMat.emissive.setHex(0xe04842);
-        scanConeMat.opacity = 0.34;
+        scanConeMat.color.setHex(COLORS.errRed);
+        scanConeMat.emissive.setHex(COLORS.errRed);
+        scanConeMat.opacity = 0.40;
         sigLampMat.color.setHex(COLORS.errRed);
         sigLampMat.emissive.setHex(COLORS.errRed);
-        sigLampMat.emissiveIntensity = 1.0;
+        sigLampMat.emissiveIntensity = 0.78;
         const wobU = prog(t, 2.6, 5.6);
         blades.rotation.y = Math.sin(wobU * Math.PI * 5) * 0.28 * (1 - wobU);
         switchDriveGear.rotation.z = -blades.rotation.y * 2.5;

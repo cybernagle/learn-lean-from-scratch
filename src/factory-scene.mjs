@@ -1,12 +1,16 @@
 import * as THREE from "../assets/three.module.min.js";
 import { RoundedBoxGeometry } from "../assets/RoundedBoxGeometry.js";
-import { PipelineMaterial } from "../assets/pipeline/PipelineMaterial.js";
 import {
-  makePipelineMaterials,
-  makeTexturedPipelineMaterial,
-  convertGroupToPipeline,
-  createScaledStudioBackdrop,
-} from "../assets/pipeline/pipeline-materials.mjs";
+  UI_TOKENS,
+  UI_TOKEN_CSS,
+  TokenOverlayMaterial,
+  makeTokenMaterials,
+  makeTokenDeckMaterial,
+  makeTokenPlateMat,
+  convertGroupToToken,
+  attachTokenEdges,
+  buildSpatialBlueprintGuides,
+} from "../assets/token-renderer.mjs";
 import {
   COLORS,
   makeSignTexture,
@@ -36,76 +40,27 @@ function tagMachine(obj, machineId) {
 }
 
 export function buildFactoryScene(scene) {
-  const M = makePipelineMaterials("optionB");
+  const M = makeTokenMaterials();
 
-  // Shared matte studio deck material with subtle architectural grid + contact occlusion pool
-  const deckMat = new PipelineMaterial({
-    color: "#2a282e",
-    roughness: 0.93,
-    metalness: 0.0,
-    uniforms: {
-      backdropLevel: { value: 0.31 },
-      gridStrength: { value: 0.075 },
-      poolStrength: { value: 0.55 },
-    },
-    fragmentPars: /* glsl */ `
-uniform float backdropLevel;
-uniform float gridStrength;
-uniform float poolStrength;
-`,
-    surface: /* glsl */ `
-void surface(inout Surface s) {
-  s.albedo *= backdropLevel;
-  s.specular *= 0.60;
-  if (s.normal.y > 0.7 && gridStrength > 0.001) {
-    vec2 g = abs(fract(vWorldPosition.xz * 0.5 - 0.5) - 0.5) / max(fwidth(vWorldPosition.xz * 0.5), 1e-4);
-    float line = 1.0 - min(min(g.x, g.y), 1.0);
-    float gfade = 1.0 - smoothstep(14.0, 32.0, length(vWorldPosition.xz - vec2(8.0, 0.0)));
-    s.albedo += vec3(line * gfade * gridStrength * 0.24);
-  }
-  float pool = 1.0;
-  for (int i = 0; i < 16; i++) {
-    if (i >= occluderCount) break;
-    vec4 o = occluders[i];
-    if (o.w <= 0.0) continue;
-    float dy = o.y - vWorldPosition.y;
-    if (dy < -0.5 || dy > 5.0) continue;
-    float gap = max(dy - o.w, 0.05);
-    float d = length(vWorldPosition.xz - o.xz) / (o.w + 0.65 * gap);
-    float k = o.w / (o.w + gap);
-    pool *= 1.0 - poolStrength * k * k * exp(-1.6 * d * d);
-  }
-  s.occlusion *= pool;
-}
-`,
+  // Matte Hardware Dark architectural blueprint deck (#17181C + crisp fwidth grid + contact occlusion)
+  const deckMat = makeTokenDeckMaterial({
+    gridFadeStart: 20.0,
+    gridFadeEnd: 48.0,
   });
 
-  // Seamless studio cyclorama for Main 3-Story Tower (L1..L3 + L1 Kernel East Sorter)
-  const worldACyc = createScaledStudioBackdrop({
-    floorY: 0,
-    floorRadius: 52,
-    arcRadius: 18,
-    color: "#2a282e",
-    backdropLevel: 0.30,
-    wallFill: 0.42,
-    showSubtleGrid: false,
-  });
-  worldACyc.mesh.position.set(14, -14.04, -2);
-  scene.add(worldACyc.mesh);
+  // 3D spatial blueprint coordinate guides (L1..L3 datum rulers, funnel drop axis, shaft ticks, CPU & sorter guides)
+  const blueprintGuides = buildSpatialBlueprintGuides();
+  // In the interactive factory, Nat.add Precision Sorter sits on L1 Kernel East Bay (x=32, y=-14, z=0)
+  // rather than isolated World C (x=140, y=0, z=0)
+  blueprintGuides.worldC.position.set(32 - 140, -14, 0);
+  scene.add(blueprintGuides.worldA, blueprintGuides.worldB, blueprintGuides.worldC);
 
-  // Seamless studio cyclorama for East Wing (CPU ALU Contrast)
-  const worldBCyc = createScaledStudioBackdrop({
-    floorY: 0,
-    floorRadius: 24,
-    arcRadius: 14,
-    color: "#2a282e",
-    backdropLevel: 0.31,
-    wallFill: 0.42,
-    showSubtleGrid: true,
-  });
-  worldBCyc.mesh.position.set(85, -0.015, -2.0);
-  worldBCyc.mesh.visible = false;
-  scene.add(worldBCyc.mesh);
+  // East Wing architectural blueprint floor plane (CPU ALU Contrast)
+  const worldBFloor = new THREE.Mesh(new THREE.PlaneGeometry(80, 56), deckMat);
+  worldBFloor.rotation.x = -Math.PI / 2;
+  worldBFloor.position.set(85, -0.015, -2.0);
+  worldBFloor.visible = false;
+  scene.add(worldBFloor);
 
   /* =====================================================================
      MAIN TOWER: L3 Surface (y=+14) · L2 Elaborator (y=0) · L1 Kernel (y=-14)
@@ -172,19 +127,15 @@ void surface(inout Surface s) {
   const glassGroup = new THREE.Group();
   const glassPlate = new THREE.Mesh(
     new RoundedBoxGeometry(10.5, 2.25, 0.14, 3, 0.03),
-    new PipelineMaterial({
-      color: 0x161b24,
-      roughness: 0.08,
-      metalness: 0.15,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.06,
-      transparent: true,
+    new TokenOverlayMaterial({
+      color: UI_TOKENS.bgSurface,
       opacity: 0.34,
-      depthWrite: false,
+      mode: "glass",
     }),
   );
   glassPlate.position.set(0, 2.5, -2.5);
   glassPlate.userData.noShadow = true;
+  attachTokenEdges(glassPlate, UI_TOKENS.accentConst, 0.65, 24);
   glassGroup.add(glassPlate);
 
   const glassTopTrim = new THREE.Mesh(new RoundedBoxGeometry(10.7, 0.10, 0.24, 2, 0.02), M.titanium);
@@ -229,10 +180,10 @@ void surface(inout Surface s) {
 
   // L3 Symbol tiles
   const s1Tiles = [
-    { sym: "1", accent: "#2d4c9e", startX: -2.2, t0: 0.4 },
-    { sym: "+", accent: "#c97d58", startX: -0.75, t0: 1.0 },
-    { sym: "1", accent: "#2d4c9e", startX: 0.75, t0: 1.6 },
-    { sym: "2", accent: "#2d4c9e", startX: 2.2, t0: 2.2 },
+    { sym: "1", accent: UI_TOKEN_CSS.accentConst, startX: -2.2, t0: 0.4 },
+    { sym: "+", accent: UI_TOKEN_CSS.accentApp, startX: -0.75, t0: 1.0 },
+    { sym: "1", accent: UI_TOKEN_CSS.accentConst, startX: 0.75, t0: 1.6 },
+    { sym: "2", accent: UI_TOKEN_CSS.accentConst, startX: 2.2, t0: 2.2 },
   ].map((cfg) => {
     const mesh = createSymbolTile(cfg.sym, M, cfg.accent);
     mesh.position.set(cfg.startX, 16.5, -2.1);
@@ -304,12 +255,12 @@ void surface(inout Surface s) {
 
     const tcbSignTex = makeSignTexture(
       "TRUST BOUNDARY · DE BRUIJN PRINCIPLE",
-      [{ text: "↓ TRUSTED KERNEL (TCB) · EXPR ONLY", color: "#e6be6a" }],
-      "#b85050",
+      [{ text: "↓ TRUSTED KERNEL (TCB) · EXPR ONLY", color: UI_TOKEN_CSS.accentProof }],
+      UI_TOKEN_CSS.accentError,
     );
     const tcbPlaque = new THREE.Mesh(new RoundedBoxGeometry(7.2, 1.55, 0.20, 3, 0.04), [
       M.castIron, M.castIron, M.castIron, M.castIron,
-      makeTexturedPipelineMaterial(tcbSignTex, { roughness: 0.36, metalness: 0.14 }),
+      makeTokenPlateMat(tcbSignTex, { edgeColor: UI_TOKENS.accentError, edgeWeight: 0.9 }),
       M.castIron,
     ]);
     tcbPlaque.position.set(14.3, -5.85, -2.02);
@@ -319,7 +270,6 @@ void surface(inout Surface s) {
   tower.add(shaftGroup);
 
   const engine = createPressEngine(M);
-  convertGroupToPipeline(engine, { shellMat: M.shellMat });
   engine.position.set(0, 0, 0);
   tagMachine(engine, "press_engine");
   tower.add(engine);
@@ -355,37 +305,27 @@ void surface(inout Surface s) {
   tower.add(liftDeck);
 
   // Dynamic AST props
-  const s2Tile1 = createSymbolTile("1", M, "#2d4c9e");
+  const s2Tile1 = createSymbolTile("1", M, UI_TOKEN_CSS.accentConst);
   tower.add(s2Tile1);
   const s2Lit1 = createLitBlock("1", M, 1.0);
   tower.add(s2Lit1);
   const s2LitMillion = createLitBlock("1000000", M, 1.06);
   tower.add(s2LitMillion);
 
-  const ghostMat = new PipelineMaterial({
-    color: COLORS.errRed,
-    emissive: COLORS.errRed,
-    emissiveIntensity: 0.65,
-    roughness: 0.28,
-    metalness: 0.15,
-    transparent: true,
+  const ghostMat = new TokenOverlayMaterial({
+    color: UI_TOKENS.accentError,
     opacity: 0.0,
-    depthWrite: false,
+    mode: "ghostError",
   });
   const s2SingleGhostRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.11, 14, 32), ghostMat);
   s2SingleGhostRing.position.set(5.4, 2.35, 0);
   s2SingleGhostRing.userData.noShadow = true;
   tower.add(s2SingleGhostRing);
 
-  const ghostChainMat = new PipelineMaterial({
-    color: COLORS.errRed,
-    emissive: COLORS.errRed,
-    emissiveIntensity: 0.62,
-    roughness: 0.28,
-    metalness: 0.18,
-    transparent: true,
+  const ghostChainMat = new TokenOverlayMaterial({
+    color: UI_TOKENS.accentError,
     opacity: 0.0,
-    depthWrite: false,
+    mode: "ghostError",
   });
   const ghostChainGeo = new THREE.TorusGeometry(0.66, 0.14, 14, 28);
   const ghostChainGroup = new THREE.Group();
@@ -399,7 +339,7 @@ void surface(inout Surface s) {
   }
   tower.add(ghostChainGroup);
 
-  const s3TilePlus = createSymbolTile("+", M, "#c97d58");
+  const s3TilePlus = createSymbolTile("+", M, UI_TOKEN_CSS.accentApp);
   tower.add(s3TilePlus);
 
   const exprTree = new THREE.Group();
@@ -524,9 +464,9 @@ void surface(inout Surface s) {
   reflSign.position.set(4.6, -7.8, -2.9);
   const reflBoard = new THREE.Mesh(new RoundedBoxGeometry(6.4, 2.2, 0.24, 3, 0.05), [
     M.castIron, M.castIron, M.castIron, M.castIron,
-    makeTexturedPipelineMaterial(
-      makeSignTexture("Kernel's Sole Equality Axiom", [{ text: "Eq.refl a : a = a", color: "#e6be6a" }], "#cfa860"),
-      { roughness: 0.36, metalness: 0.14 },
+    makeTokenPlateMat(
+      makeSignTexture("Kernel's Sole Equality Axiom", [{ text: "Eq.refl a : a = a", color: UI_TOKEN_CSS.accentProof }], UI_TOKEN_CSS.accentProof),
+      { edgeColor: UI_TOKENS.accentProof, edgeWeight: 0.9 },
     ),
     M.castIron,
   ]);
@@ -556,8 +496,8 @@ void surface(inout Surface s) {
   tagMachine(cpuWorld, "cpu_alu");
   scene.add(cpuWorld);
 
-  // Ensure every mesh uses PipelineMaterial
-  convertGroupToPipeline(scene);
+  // Normalize scene to UI Token Line Renderer (layer 0 solid MRT, layer 1 blueprint lines & overlays)
+  convertGroupToToken(scene);
 
   // Helper drives
   function setMidBeltOffset(off) {
@@ -581,8 +521,8 @@ void surface(inout Surface s) {
   return {
     M,
     tower,
-    worldACyc,
-    worldBCyc,
+    blueprintGuides,
+    worldBFloor,
     engine,
     mainBelt,
     liftDeck,

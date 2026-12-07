@@ -2,27 +2,43 @@ import * as THREE from "./three.module.min.js";
 import { RoundedBoxGeometry } from "./RoundedBoxGeometry.js";
 import { PipelineMaterial } from "./pipeline/PipelineMaterial.js";
 import { makeTexturedPipelineMaterial } from "./pipeline/pipeline-materials.mjs";
+import {
+  UI_TOKENS,
+  UI_TOKEN_CSS,
+  makeTokenDynMat,
+  makeTokenSelfLitMat,
+  makeTokenPlateMat,
+  TokenOverlayMaterial,
+  attachTokenEdges,
+} from "./token-renderer.mjs";
 
 export const COLORS = {
-  bg: 0x1c1b1f,
-  graphite: 0x161619,
-  castIron: 0x161619,
-  gunmetal: 0x28292d,
-  titanium: 0xcfa860,
-  constBlue: 0x2d4c9e,
-  okGreen: 0x1d6647,
-  appOrange: 0xc97d58,
-  errRed: 0xa3201b,
-  proofGold: 0xe6be6a,
-  fvarIvory: 0xece8df,
+  bg: UI_TOKENS.bgCanvas,
+  graphite: UI_TOKENS.bgDeep,
+  castIron: UI_TOKENS.bgDeep,
+  gunmetal: UI_TOKENS.bgSurface,
+  titanium: UI_TOKENS.bgElevated,
+  constBlue: UI_TOKENS.accentConst,
+  okGreen: UI_TOKENS.accentLambda,
+  appOrange: UI_TOKENS.accentApp,
+  errRed: UI_TOKENS.accentError,
+  proofGold: UI_TOKENS.accentProof,
+  fvarIvory: UI_TOKENS.paperSurface,
 };
 
-/** Material helpers that seamlessly emit PipelineMaterial when M uses the Codevember Pipeline, or MeshStandardMaterial otherwise */
+/** Material helpers that seamlessly emit TokenSurfaceMaterial / PipelineMaterial / MeshStandardMaterial */
+function isTokenM(M) {
+  return !!(M && M.gunmetal && M.gunmetal.isTokenMaterial);
+}
+
 function isPipeM(M) {
   return !!(M && M.gunmetal && M.gunmetal.isPipelineMaterial);
 }
 
-export function makeDynMat(M, { color = 0x28292d, roughness = 0.38, metalness = 0.2, emissive = 0x000000, emissiveIntensity = 0, transparent = false, opacity = 1, side = THREE.FrontSide, depthWrite = true } = {}) {
+export function makeDynMat(M, { color = UI_TOKENS.bgSurface, roughness = 0.38, metalness = 0.2, emissive = 0x000000, emissiveIntensity = 0, transparent = false, opacity = 1, side = THREE.FrontSide, depthWrite = true, mode = "ghostBlock" } = {}) {
+  if (isTokenM(M)) {
+    return makeTokenDynMat({ color, emissive, emissiveIntensity, transparent, opacity, side, mode });
+  }
   if (isPipeM(M)) {
     return new PipelineMaterial({
       color,
@@ -39,7 +55,10 @@ export function makeDynMat(M, { color = 0x28292d, roughness = 0.38, metalness = 
   return new THREE.MeshStandardMaterial({ color, roughness, metalness, emissive, emissiveIntensity, transparent, opacity, side, depthWrite });
 }
 
-export function makeSelfLitMat(M, { color = 0x5f86d6, opacity = 0.0, side = THREE.DoubleSide } = {}) {
+export function makeSelfLitMat(M, { color = UI_TOKENS.accentConst, opacity = 0.0, side = THREE.DoubleSide, mode = "scan" } = {}) {
+  if (isTokenM(M)) {
+    return makeTokenSelfLitMat({ color, opacity, side, mode });
+  }
   if (isPipeM(M)) {
     return new PipelineMaterial({
       color,
@@ -62,7 +81,10 @@ void surface(inout Surface s) {
   return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side, depthWrite: false });
 }
 
-export function makePlateMat(M, tex, { roughness = 0.38, metalness = 0.14, clearcoat = 0.25 } = {}) {
+export function makePlateMat(M, tex, { roughness = 0.38, metalness = 0.14, clearcoat = 0.25, edgeColor = UI_TOKENS.borderCrisp, edgeWeight = 0.72 } = {}) {
+  if (isTokenM(M)) {
+    return makeTokenPlateMat(tex, { edgeColor, edgeWeight });
+  }
   if (isPipeM(M)) {
     return makeTexturedPipelineMaterial(tex, { roughness, metalness, clearcoat });
   }
@@ -1122,81 +1144,92 @@ export function makeFloorGridTexture() {
   return tex;
 }
 
-export function makeLitPlateTexture(valStr, accentHex = "#5b82a6") {
+export function makeLitPlateTexture(valStr, accentHex = UI_TOKEN_CSS.accentConst) {
   return createCanvasTex(512, 360, (ctx, w, h) => {
-    ctx.fillStyle = "#171a22";
+    ctx.fillStyle = UI_TOKEN_CSS.bgSurface;
     ctx.fillRect(0, 0, w, h);
+    // 15% 执行态顶部微填充条 + 2px 风格精密外框
+    ctx.fillStyle = "rgba(91, 130, 166, 0.15)";
+    ctx.fillRect(10, 10, w - 20, 114);
     ctx.strokeStyle = accentHex;
     ctx.lineWidth = 8;
     ctx.strokeRect(8, 8, w - 16, h - 16);
-    ctx.fillStyle = "#8cb3d6";
+    ctx.strokeStyle = UI_TOKEN_CSS.borderSubtle;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(12, 124);
+    ctx.lineTo(w - 12, 124);
+    ctx.stroke();
+    ctx.fillStyle = accentHex;
     ctx.font = "600 42px 'JetBrains Mono', monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("Expr.lit", w / 2, 86);
-    ctx.fillStyle = "#f2f0ea";
+    ctx.fillText("Expr.lit", w / 2, 68);
+    ctx.fillStyle = UI_TOKEN_CSS.textPrimary;
     const fs = valStr.length > 4 ? 86 : 162;
     ctx.font = `700 ${fs}px 'JetBrains Mono', monospace`;
-    ctx.fillText(valStr, w / 2, 224);
+    ctx.fillText(valStr, w / 2, 240);
   });
 }
 
 export function makeConstCylinderTexture(name = "Nat.add") {
   return createCanvasTex(1024, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#262c36";
+    ctx.fillStyle = UI_TOKEN_CSS.bgSurface;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "#5b82a6";
-    ctx.fillRect(0, 0, w, 18);
-    ctx.fillRect(0, h - 18, w, 18);
+    ctx.fillStyle = UI_TOKEN_CSS.accentConst;
+    ctx.fillRect(0, 0, w, 14);
+    ctx.fillRect(0, h - 14, w, 14);
     [w * 0.25, w * 0.75].forEach((cx) => {
-      ctx.fillStyle = "#161a21";
+      ctx.fillStyle = UI_TOKEN_CSS.bgCanvas;
       ctx.fillRect(cx - 210, 42, 420, 172);
-      ctx.strokeStyle = "#6c93b8";
+      ctx.fillStyle = "rgba(91, 130, 166, 0.14)";
+      ctx.fillRect(cx - 210, 42, 420, 68);
+      ctx.strokeStyle = UI_TOKEN_CSS.accentConst;
       ctx.lineWidth = 5;
       ctx.strokeRect(cx - 210, 42, 420, 172);
-      ctx.fillStyle = "#91b6d9";
+      ctx.fillStyle = UI_TOKEN_CSS.accentConst;
       ctx.font = "600 34px 'JetBrains Mono', monospace";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("const", cx, 90);
-      ctx.fillStyle = "#f0eee9";
+      ctx.fillText("const", cx, 78);
+      ctx.fillStyle = UI_TOKEN_CSS.textPrimary;
       ctx.font = "700 62px 'JetBrains Mono', monospace";
-      ctx.fillText(name, cx, 160);
+      ctx.fillText(name, cx, 158);
     });
   });
 }
 
 export function makeCratePlateTexture(sym = "x") {
   return createCanvasTex(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = "#d9d6ce";
+    ctx.fillStyle = UI_TOKEN_CSS.paperSurface;
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "#9c9990";
+    ctx.strokeStyle = UI_TOKEN_CSS.paperInk;
     ctx.lineWidth = 10;
     ctx.strokeRect(14, 14, w - 28, h - 28);
-    // 顶部和底部深石墨封条
-    ctx.fillStyle = "#23252c";
+    // 顶部和底部墨黑封条（暖纸白双世界 Token）
+    ctx.fillStyle = UI_TOKEN_CSS.paperInk;
     ctx.fillRect(24, 24, w - 48, 56);
     ctx.fillRect(24, h - 80, w - 48, 56);
-    ctx.fillStyle = "#d9d6ce";
+    ctx.fillStyle = UI_TOKEN_CSS.paperBg;
     ctx.font = "700 32px 'JetBrains Mono', monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("SEALED · fvar", w / 2, 52);
     ctx.fillText("OPAQUE", w / 2, h - 52);
-    ctx.fillStyle = "#17181d";
+    ctx.fillStyle = UI_TOKEN_CSS.paperInk;
     ctx.font = "700 220px 'JetBrains Mono', monospace";
     ctx.fillText(sym, w / 2, h / 2 + 6);
   });
 }
 
-export function makeTokenTexture(sym, accentHex = "#5b82a6") {
+export function makeTokenTexture(sym, accentHex = UI_TOKEN_CSS.accentConst) {
   return createCanvasTex(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = "#1c2029";
+    ctx.fillStyle = UI_TOKEN_CSS.bgSurface;
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = accentHex;
     ctx.lineWidth = 10;
     ctx.strokeRect(10, 10, w - 20, h - 20);
-    ctx.fillStyle = "#f2f0ea";
+    ctx.fillStyle = UI_TOKEN_CSS.textPrimary;
     ctx.font = "700 144px 'JetBrains Mono', monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -1204,22 +1237,22 @@ export function makeTokenTexture(sym, accentHex = "#5b82a6") {
   });
 }
 
-export function makeSignTexture(title, lines, accentHex = "#5b82a6") {
+export function makeSignTexture(title, lines, accentHex = UI_TOKEN_CSS.accentConst) {
   return createCanvasTex(1024, 384, (ctx, w, h) => {
-    ctx.fillStyle = "#161920";
+    ctx.fillStyle = UI_TOKEN_CSS.bgSurface;
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = accentHex;
-    ctx.fillRect(0, 0, 20, h);
-    ctx.strokeStyle = "#363c4b";
+    ctx.fillRect(0, 0, 18, h);
+    ctx.strokeStyle = UI_TOKEN_CSS.borderSubtle;
     ctx.lineWidth = 6;
     ctx.strokeRect(3, 3, w - 6, h - 6);
-    ctx.fillStyle = "#9aa0b0";
+    ctx.fillStyle = UI_TOKEN_CSS.textMuted;
     ctx.font = "600 40px Inter, 'PingFang SC', sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(title, 54, 78);
     lines.forEach((ln, idx) => {
-      ctx.fillStyle = ln.color || "#eceae4";
+      ctx.fillStyle = ln.color || UI_TOKEN_CSS.textPrimary;
       const fs = ln.text.length > 26 ? 38 : 48;
       ctx.font = `700 ${fs}px 'JetBrains Mono', monospace`;
       ctx.fillText(ln.text, 54, 178 + idx * 96, w - 96);
@@ -1231,8 +1264,8 @@ export function makeSignTexture(title, lines, accentHex = "#5b82a6") {
    倒角工业硬件 Prefabs（全系 RoundedBoxGeometry + 微机械细节）
    ===================================================================== */
 
-/** 方案 B 精装 lit 方块：油黑钢倒角主体 + 烤蓝端盖 + 两侧插槽导轨筋 + 顶部带螺栓定位压条 + 嵌入式珐琅铭牌 */
-export function createLitBlock(valStr, M, scale = 1, accentHex = "#4f79c8") {
+/** 精装 lit 方块：深灰硬件主体 + 雾霾蓝端盖 + 导轨筋 + 嵌入式 UI Token 铭牌 */
+export function createLitBlock(valStr, M, scale = 1, accentHex = UI_TOKEN_CSS.accentConst) {
   const g = new THREE.Group();
   const w = (valStr.length > 3 ? 2.65 : 1.78) * scale;
   const h = 1.26 * scale;
@@ -1517,7 +1550,7 @@ export function createSocketBay(w, h, d, M) {
 }
 
 /** 倒角立体符号键块 */
-export function createSymbolTile(sym, M, accentHex = "#4f79c8") {
+export function createSymbolTile(sym, M, accentHex = UI_TOKEN_CSS.accentConst) {
   const g = new THREE.Group();
   const body = new THREE.Mesh(new RoundedBoxGeometry(1.18, 1.18, 0.36, 4, 0.08), M.gunmetal);
   body.castShadow = true;
@@ -2449,8 +2482,14 @@ export function createPressEngine(M) {
       }
     }
 
-    // Ultra-clear anti-reflective museum glass seated cleanly inside the 4 rails (never veils interior!)
-    const glassMat = isPipeM(M)
+    // Ultra-clear safety glass seated cleanly inside the 4 rails (never veils interior!)
+    const glassMat = isTokenM(M)
+      ? new TokenOverlayMaterial({
+          color: UI_TOKENS.bgSurface,
+          opacity: 0.08,
+          mode: "glass",
+        })
+      : isPipeM(M)
       ? new PipelineMaterial({
           color: 0xd8e2ec,
           roughness: 0.08,
@@ -2476,8 +2515,14 @@ export function createPressEngine(M) {
 
   g.add(shellGroup);
 
-  // 4.6 Optical Scan Bar (laser scan curtain with crisp bright center line, never reads as opaque pastel slab!)
-  const scanBarMat = isPipeM(M)
+  // 4.6 Optical Scan Bar (zero-bloom oscilloscope scan curtain)
+  const scanBarMat = isTokenM(M)
+    ? new TokenOverlayMaterial({
+        color: UI_TOKENS.accentConst,
+        opacity: 0.0,
+        mode: "scan",
+      })
+    : isPipeM(M)
     ? new PipelineMaterial({
         color: 0x5f86d6,
         emissive: 0x5f86d6,
@@ -2497,7 +2542,7 @@ void surface(inout Surface s) {
   s.alpha *= edge * (0.28 + 0.42 * core);
 }`,
       })
-    : makeSelfLitMat(M, { color: 0x5f86d6, opacity: 0.0 });
+    : makeSelfLitMat(M, { color: UI_TOKENS.accentConst, opacity: 0.0 });
   const scanBar = new THREE.Mesh(
     new THREE.BoxGeometry(0.12, 2.6, 2.5),
     scanBarMat,
@@ -2626,6 +2671,9 @@ export function createEqReflVaultLock(M) {
 
   // 中央转芯（外径严格 r=0.86：在 x=±0.56 处的剪切线 y = 2.58 + sqrt(0.86^2 - 0.56^2) = 3.233！）
   const coreMat = M.gunmetal.clone();
+  if (coreMat.isTokenSurfaceMaterial) {
+    coreMat.uniforms.uAutoEdge.value = 1.0;
+  }
   const coreDrum = new THREE.Group();
   coreDrum.position.set(0, 2.58, 1.04);
   const drumPts = [
@@ -2776,7 +2824,7 @@ export function createWhnfPress(M) {
 
   const scanRing = new THREE.Mesh(
     new THREE.TorusGeometry(0.76, 0.05, 16, 44),
-    makeSelfLitMat(M, { color: 0x45b884, opacity: 0.0 }),
+    makeSelfLitMat(M, { color: UI_TOKENS.accentLambda, opacity: 0.0, mode: "scan" }),
   );
   scanRing.position.set(0, -1.6, 0.65);
   scanRing.userData.noShadow = true;
@@ -2894,22 +2942,22 @@ export function createCpuWafer(M) {
   });
   // 中段顶面蚀刻 ADD 8-BIT 工艺铭牌（768x640 精确匹配 2.75x2.35 平面长宽比，零字体拉伸，支持 S6→S7 特写变形镜头超清可读！）
   const aluTex = createCanvasTex(768, 640, (ctx, w, h) => {
-    ctx.fillStyle = "#161920";
+    ctx.fillStyle = UI_TOKEN_CSS.bgSurface;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = "#cfa860";
-    ctx.fillRect(0, 0, 22, h);
-    ctx.strokeStyle = "#524a38";
+    ctx.fillStyle = UI_TOKEN_CSS.accentProof;
+    ctx.fillRect(0, 0, 20, h);
+    ctx.strokeStyle = UI_TOKEN_CSS.borderSubtle;
     ctx.lineWidth = 8;
     ctx.strokeRect(4, 4, w - 8, h - 8);
-    ctx.fillStyle = "#9aa0b0";
+    ctx.fillStyle = UI_TOKEN_CSS.textMuted;
     ctx.font = "600 40px Inter, 'PingFang SC', sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText("CPU ALU · 8-BIT", 60, 125);
-    ctx.fillStyle = "#eceae4";
+    ctx.fillStyle = UI_TOKEN_CSS.textPrimary;
     ctx.font = "700 62px 'JetBrains Mono', monospace";
     ctx.fillText("ADD 0001 + 0001", 60, 310, w - 96);
-    ctx.fillStyle = "#e6be6a";
+    ctx.fillStyle = UI_TOKEN_CSS.accentProof;
     ctx.font = "700 64px 'JetBrains Mono', monospace";
     ctx.fillText("→ 0010", 60, 465, w - 96);
   });
@@ -2917,13 +2965,13 @@ export function createCpuWafer(M) {
   aluPlate.rotation.x = -Math.PI / 2;
   aluPlate.position.set(0, 1.755, 0);
   aluGroup.add(aluPlate);
-  // 左右各 8 根阶梯弯脚黄铜 IC 引脚直插 8 条红铜总线
+  // 左右各 8 根阶梯弯脚 IC 引脚直插 8 条陶土橙总线（保留金色仅用于同构证毕）
   for (let i = 0; i < 8; i++) {
     const lz = lanes[i];
     [-1, 1].forEach((dir) => {
       const shoulder = new THREE.Mesh(new RoundedBoxGeometry(0.46, 0.16, 0.22, 2, 0.025), M.titanium);
       shoulder.position.set(dir * 1.88, 0.26, lz);
-      const footPin = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.18, 0.24, 2, 0.02), M.brushedBrass);
+      const footPin = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.18, 0.24, 2, 0.02), M.anodizedOrange);
       footPin.position.set(dir * 2.12, 0.12, lz);
       aluGroup.add(shoulder, footPin);
     });
@@ -3146,7 +3194,13 @@ export function createPrecisionSorter(M) {
   g.add(readerHead);
 
   // 评审改进：把廉价宽红色圆锥换成精致的精密水平光学扫描环 + 轻薄渐变光幕（保持 userData.scanCone & scanConeMat 不变！）
-  const scanConeMat = isPipeM(M)
+  const scanConeMat = isTokenM(M)
+    ? new TokenOverlayMaterial({
+        color: UI_TOKENS.accentLambda,
+        opacity: 0.0,
+        mode: "scanCone",
+      })
+    : isPipeM(M)
     ? new PipelineMaterial({
         color: COLORS.okGreen,
         emissive: COLORS.okGreen,
@@ -3199,9 +3253,9 @@ void surface(inout Surface s) {
 
   // 后方落地式工业规则立牌（双落地立柱 + 支脚，告别空中悬浮看板！）
   const wallTex = makeSignTexture("Nat.add · Recurses on Right Arg", [
-    { text: "Nat.add a 0       = a", color: "#84c5a4" },
-    { text: "Nat.add a (b + 1) = (Nat.add a b) + 1", color: "#e5a776" },
-  ], "#cfa860");
+    { text: "Nat.add a 0       = a", color: UI_TOKEN_CSS.accentLambda },
+    { text: "Nat.add a (b + 1) = (Nat.add a b) + 1", color: UI_TOKEN_CSS.accentApp },
+  ], UI_TOKEN_CSS.accentProof);
   const wallBoard = new THREE.Group();
   wallBoard.position.set(7.6, 4.15, -7.2);
   wallBoard.rotation.y = -0.18;
@@ -3263,15 +3317,19 @@ void surface(inout Surface s) {
   sled2.visible = false;
   g.add(sled2);
 
-  // S9 伏笔：两台磨砂半透明幽灵滑台
+  // S9 伏笔：两台 UI Token 执行态半透明线框滑台（15% 填充 + 锐利矢量边框）
   const ghost0 = new THREE.Mesh(
     new RoundedBoxGeometry(2.4, 1.32, 1.38, 3, 0.08),
-    makeDynMat(M, { color: 0x3fa878, roughness: 0.28, metalness: 0.1, emissive: 0x2b7a56, emissiveIntensity: 0.35, transparent: true, opacity: 0.38, depthWrite: false }),
+    makeDynMat(M, { color: UI_TOKENS.accentLambda, roughness: 0.28, metalness: 0.1, emissive: UI_TOKENS.accentLambda, emissiveIntensity: 0.25, transparent: true, opacity: 0.42, depthWrite: false, mode: "ghostBlock" }),
   );
   const ghost1 = new THREE.Mesh(
     new RoundedBoxGeometry(2.4, 1.32, 1.38, 3, 0.08),
-    makeDynMat(M, { color: 0xd98a52, roughness: 0.28, metalness: 0.1, emissive: 0x99582c, emissiveIntensity: 0.35, transparent: true, opacity: 0.38, depthWrite: false }),
+    makeDynMat(M, { color: UI_TOKENS.accentApp, roughness: 0.28, metalness: 0.1, emissive: UI_TOKENS.accentApp, emissiveIntensity: 0.25, transparent: true, opacity: 0.42, depthWrite: false, mode: "ghostBlock" }),
   );
+  if (isTokenM(M)) {
+    attachTokenEdges(ghost0, UI_TOKENS.accentLambda, 0.95, 15, [2.4, 1.32, 1.38]);
+    attachTokenEdges(ghost1, UI_TOKENS.accentApp, 0.95, 15, [2.4, 1.32, 1.38]);
+  }
   ghost0.userData.noShadow = true;
   ghost1.userData.noShadow = true;
   ghost0.visible = false;

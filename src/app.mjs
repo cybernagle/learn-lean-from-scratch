@@ -1,7 +1,5 @@
 import * as THREE from "../assets/three.module.min.js";
-import { Pipeline } from "../assets/pipeline/Pipeline.js";
-import { createStudioEnvironment } from "../assets/pipeline/studio.js";
-import { globalUniforms } from "../assets/pipeline/uniforms.js";
+import { TokenLineRenderer, tokenGlobals } from "../assets/token-renderer.mjs";
 import { UI_STRINGS, getInitialLang, setStoredLang } from "./i18n.mjs";
 import { FLOORS, MACHINES, MACHINE_LIST, SERIES_VIDEOS, OVERVIEW_INFO } from "./machines.mjs";
 import { CODE_SNIPPETS } from "./snippets.mjs";
@@ -18,67 +16,49 @@ export function bootFactoryApp() {
     powerPreference: "high-performance",
     preserveDrawingBuffer: true,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.setSize(window.innerWidth, window.innerHeight, false);
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.2, 260);
-
-  // Real-time studio pipeline (zero bloom, AgX, GTAO/SSIL + PCSS)
-  const pipeline = new Pipeline(renderer, {
-    quality: "high",
-    msaa: 2,
-    samples: 1,
-    shadows: true,
-    shadow: { mapSize: 1024, autoFit: false, denoise: false },
-    gi: true,
-    giOptions: {
-      temporal: false,
-      slices: 2,
-      steps: 8,
-      radius: 1.85,
-      thickness: 0.65,
-      blurPasses: 2,
-    },
-    bloom: false,
-    temporal: false,
-    background: 0x1a191c,
-    exposure: 1.14,
-    vignette: 0.22,
-    grain: 0.0,
-    contrast: 1.03,
-    saturation: 1.02,
-    tonemapper: "agx",
-  });
-
-  createStudioEnvironment(renderer, {
-    keyDirection: new THREE.Vector3(-0.52, 0.78, 0.52),
-    keyIntensity: 16,
-    keySize: 0.78,
-    fill: 0.45,
-    fillColor: 0xdfe4ef,
-    floor: 0.28,
-    ceiling: 0.18,
-    tint: 0xfffaf2,
-  });
-  globalUniforms.envIntensity.value = 1.08;
-  globalUniforms.aoIntensity.value = 1.0;
-  globalUniforms.aoMin.value = 0.06;
-  globalUniforms.giIntensity.value = 1.15;
-  globalUniforms.lightSpecular.value = 1.0;
-  globalUniforms.specularShadow.value = 1.0;
-  globalUniforms.occluderStrength.value = 0.65;
-  globalUniforms.occluderReach.value = 3.0;
-
-  const ctx = buildFactoryScene(scene);
-  resetFactoryState(ctx);
 
   // App state
   let lang = getInitialLang();
   let activeFloorId = "overview";
   let selectedMachineId = null;
   let shellHidden = false;
-  let studioQuality = false;
+  let hdQuality = true;
+
+  function getRenderScale() {
+    const dpr = window.devicePixelRatio || 1;
+    return hdQuality ? Math.min(Math.max(dpr, 1.5), 2.0) : 1.0;
+  }
+
+  // Matte Hardware Dark · UI Token 3D Line Renderer (zero bloom, MRT semantic outlines + FXAA)
+  const initScale = getRenderScale();
+  const tokenRenderer = new TokenLineRenderer(
+    renderer,
+    Math.round(window.innerWidth * initScale),
+    Math.round(window.innerHeight * initScale),
+  );
+  tokenRenderer.setSize(
+    window.innerWidth * initScale,
+    window.innerHeight * initScale,
+    Math.min(initScale, 1.35),
+  );
+
+  function syncRendererSize() {
+    const s = getRenderScale();
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    tokenRenderer.setSize(
+      window.innerWidth * s,
+      window.innerHeight * s,
+      Math.min(s, 1.35),
+    );
+    needsRender = true;
+  }
+
+  const ctx = buildFactoryScene(scene);
+  resetFactoryState(ctx);
 
   // Specimen playback state
   let activeSpecimen = SPECIMENS[0];
@@ -96,13 +76,10 @@ export function bootFactoryApp() {
   };
   let camAnim = null;
   let needsRender = true;
-  let settleTimer = null;
 
   const tmpPos = new THREE.Vector3();
   const tmpLook = new THREE.Vector3();
-  const activeBox = new THREE.Box3();
-  const boxMin = new THREE.Vector3();
-  const boxMax = new THREE.Vector3();
+  const occSlots = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0));
 
   function posLookToOrbit(posArr, lookArr, fov = 36) {
     const dx = posArr[0] - lookArr[0];
@@ -256,7 +233,6 @@ export function bootFactoryApp() {
       orbit.target.addScaledVector(up, dy * s);
     }
     needsRender = true;
-    scheduleSettleRefine();
   });
 
   canvas.addEventListener("pointerup", (e) => {
@@ -310,70 +286,52 @@ export function bootFactoryApp() {
       }
       orbit.radius = clamp(orbit.radius * (1 + e.deltaY * 0.001), 4.5, 68.0);
       needsRender = true;
-      scheduleSettleRefine();
     },
     { passive: false },
   );
 
-  function scheduleSettleRefine() {
-    if (!studioQuality) return;
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => {
-      renderPipelineFrame(4);
-    }, 240);
-  }
-
-  function updateWorldVisibilityAndShadows() {
+  function updateWorldVisibilityAndGlobals() {
     const inCpuWing = camera.position.x > 55 || orbit.target.x > 55;
     ctx.tower.visible = !inCpuWing;
-    ctx.worldACyc.mesh.visible = !inCpuWing;
+    ctx.blueprintGuides.worldA.visible = !inCpuWing;
+    ctx.blueprintGuides.worldC.visible = !inCpuWing;
     ctx.cpuWorld.visible = inCpuWing;
-    ctx.worldBCyc.mesh.visible = inCpuWing;
+    ctx.worldBFloor.visible = inCpuWing;
+    ctx.blueprintGuides.worldB.visible = inCpuWing;
 
-    const occ = globalUniforms.occluders.value;
+    let occCount = 0;
     if (inCpuWing) {
-      boxMin.set(68, -1, -9);
-      boxMax.set(98, 7, 9);
-      occ[0].set(81.6, 0.9, 0, 2.6);
-      occ[1].set(91.6, 1.1, 0, 2.2);
-      globalUniforms.occluderCount.value = 2;
+      occSlots[0].set(81.6, 0.9, 0, 2.6);
+      occSlots[1].set(91.6, 1.1, 0, 2.2);
+      occCount = 2;
     } else if (orbit.target.y > 9) {
-      boxMin.set(-12, 12, -10);
-      boxMax.set(12, 19, 8);
-      occ[0].set(0, 15.6, -2.5, 2.0);
-      globalUniforms.occluderCount.value = 1;
+      occSlots[0].set(0, 15.6, -2.5, 2.0);
+      occCount = 1;
     } else if (orbit.target.y < -7) {
       if (orbit.target.x > 16) {
-        boxMin.set(16, -15, -10);
-        boxMax.set(48, -6, 10);
-        occ[0].set(30.4, -12.8, -2.6, 1.4);
-        occ[1].set(32.0, -13.1, 0, 1.8);
-        globalUniforms.occluderCount.value = 2;
+        occSlots[0].set(30.4, -12.8, -2.6, 1.4);
+        occSlots[1].set(32.0, -13.1, 0, 1.8);
+        occCount = 2;
       } else {
-        boxMin.set(-14, -15, -7);
-        boxMax.set(12, -6, 6);
-        occ[0].set(2.4, -12.6, -1.6, 2.4);
-        occ[1].set(-7.6, -12.6, -1.6, 2.5);
-        globalUniforms.occluderCount.value = 2;
+        occSlots[0].set(2.4, -12.6, -1.6, 2.4);
+        occSlots[1].set(-7.6, -12.6, -1.6, 2.5);
+        occCount = 2;
       }
     } else {
-      boxMin.set(-12, -15, -10);
-      boxMax.set(44, 19, 10);
-      occ[0].set(0, 1.4, 0, 2.3);
-      occ[1].set(2.4, -12.6, -1.6, 2.4);
-      globalUniforms.occluderCount.value = 2;
+      occSlots[0].set(0, 1.4, 0, 2.3);
+      occSlots[1].set(2.4, -12.6, -1.6, 2.4);
+      occCount = 2;
     }
-    activeBox.set(boxMin, boxMax);
-    pipeline.shadow.fit(activeBox);
+    tokenRenderer.setOccluders(occSlots, occCount);
+    tokenRenderer.setGridCenter(orbit.target.x, orbit.target.z);
+    tokenGlobals.uFogNear.value = Math.max(28.0, orbit.radius * 1.15);
+    tokenGlobals.uFogFar.value = Math.max(92.0, orbit.radius * 2.6);
   }
 
-  function renderPipelineFrame(sampleCount = 1) {
+  function renderFrame() {
     applyOrbitToCamera();
-    updateWorldVisibilityAndShadows();
-    pipeline.samples = sampleCount;
-    pipeline.hasPrevColor = false;
-    pipeline.frame = 0;
-    pipeline.render(scene, camera, simTime);
+    updateWorldVisibilityAndGlobals();
+    tokenRenderer.render(scene, camera);
   }
 
   // Main animation loop
@@ -388,7 +346,6 @@ export function bootFactoryApp() {
         simTime = activeSpecimen.duration;
         isPlaying = false;
         updatePlaybackUI();
-        scheduleSettleRefine();
       }
       activeSpecimen.apply(simTime, ctx);
       if (followCam) {
@@ -418,12 +375,11 @@ export function bootFactoryApp() {
       needsRender = true;
       if (u >= 1) {
         camAnim = null;
-        scheduleSettleRefine();
       }
     }
 
     if (needsRender) {
-      renderPipelineFrame(1);
+      renderFrame();
       needsRender = false;
     }
 
@@ -718,8 +674,8 @@ export function bootFactoryApp() {
     elBrandSub.textContent = tStr("brandSub");
     elBtnShell.textContent = tStr("btnShell");
     elBtnShell.classList.toggle("active", shellHidden);
-    elBtnQuality.textContent = studioQuality ? tStr("btnQualityStudio") : tStr("btnQualityFast");
-    elBtnQuality.classList.toggle("active", studioQuality);
+    elBtnQuality.textContent = hdQuality ? tStr("btnQualityStudio") : tStr("btnQualityFast");
+    elBtnQuality.classList.toggle("active", hdQuality);
     elBtnLang.textContent = tStr("btnLang");
     elSpecHeader.textContent = tStr("panelSpecimens");
     elHint.textContent = tStr("hintControls");
@@ -736,7 +692,6 @@ export function bootFactoryApp() {
     if (simTime >= activeSpecimen.duration - 0.05) simTime = 0;
     isPlaying = !isPlaying;
     updatePlaybackUI();
-    if (!isPlaying) scheduleSettleRefine();
   };
 
   elBtnReset.onclick = () => {
@@ -775,7 +730,6 @@ export function bootFactoryApp() {
     }
     updatePlaybackUI();
     needsRender = true;
-    scheduleSettleRefine();
   });
 
   elBtnShell.onclick = () => {
@@ -783,15 +737,13 @@ export function bootFactoryApp() {
     ctx.setShellVisible(!shellHidden);
     elBtnShell.classList.toggle("active", shellHidden);
     needsRender = true;
-    scheduleSettleRefine();
   };
 
   elBtnQuality.onclick = () => {
-    studioQuality = !studioQuality;
-    elBtnQuality.textContent = studioQuality ? tStr("btnQualityStudio") : tStr("btnQualityFast");
-    elBtnQuality.classList.toggle("active", studioQuality);
-    if (studioQuality) renderPipelineFrame(4);
-    else needsRender = true;
+    hdQuality = !hdQuality;
+    elBtnQuality.textContent = hdQuality ? tStr("btnQualityStudio") : tStr("btnQualityFast");
+    elBtnQuality.classList.toggle("active", hdQuality);
+    syncRendererSize();
   };
 
   elBtnLang.onclick = () => {
@@ -800,12 +752,7 @@ export function bootFactoryApp() {
     renderAllText();
   };
 
-  window.addEventListener("resize", () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
-    needsRender = true;
-  });
+  window.addEventListener("resize", syncRendererSize);
 
   // URL Deep-Linking (?floor=...&machine=...&specimen=...)
   const params = new URLSearchParams(window.location.search);
@@ -836,6 +783,6 @@ export function bootFactoryApp() {
       ctx.setShellVisible(!shellHidden);
       needsRender = true;
     },
-    renderStudio: () => renderPipelineFrame(4),
+    renderStudio: () => renderFrame(),
   };
 }
